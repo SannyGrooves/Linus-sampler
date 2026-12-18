@@ -48,10 +48,20 @@ jobs:
 
       - name: pluginval (strictness 10)
         shell: pwsh
+        timeout-minutes: 30
         run: |
-          $vst3 = "build/LinusSampler_artefacts/${{ matrix.config }}/VST3/Linus Sampler.vst3"
-          ./pluginval/pluginval.exe --strictness-level 10 --validate-in-process --output-dir pluginval-logs --validate "$vst3"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # pluginval.exe is a GUI-subsystem app: PowerShell does not wait for it when called directly,
+          # so start it explicitly, wait, and check the real exit code.
+          $vst3 = (Resolve-Path "build/LinusSampler_artefacts/${{ matrix.config }}/VST3/Linus Sampler.vst3").Path
+          New-Item -ItemType Directory -Force pluginval-logs | Out-Null
+          $pvArgs = @('--strictness-level', '10', '--validate-in-process', '--output-dir', 'pluginval-logs', '--validate', "`"$vst3`"")
+          $p = Start-Process -FilePath ./pluginval/pluginval.exe -ArgumentList $pvArgs -Wait -PassThru -NoNewWindow `
+                 -RedirectStandardOutput pluginval-logs/stdout.txt -RedirectStandardError pluginval-logs/stderr.txt
+          Get-Content pluginval-logs/stdout.txt
+          Get-Content pluginval-logs/stderr.txt
+          Write-Host "pluginval exit code: $($p.ExitCode)"
+          if (-not (Select-String -Path pluginval-logs/stdout.txt -Pattern 'SUCCESS' -Quiet)) { Write-Host 'SUCCESS marker missing'; exit 1 }
+          exit $p.ExitCode
 
       - name: Cache VST3 validator
         id: vst3val
@@ -82,7 +92,7 @@ jobs:
         with:
           name: LinusSampler-windows-x64-${{ matrix.config }}
           path: |
-            build/LinusSampler_artefacts/${{ matrix.config }}/VST3/
+            build/LinusSampler_artefacts/${{ matrix.config }}/VST3/*.vst3
             build/LinusSampler_artefacts/${{ matrix.config }}/Standalone/*.exe
           if-no-files-found: error
 
