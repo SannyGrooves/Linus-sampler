@@ -4,7 +4,7 @@
 |---|---|
 | Status | ☑ Done (2 criteria need the owner on a Windows machine, see §4) |
 | Date completed | 2026-12-18 |
-| Git tag / commit | `phase-00` / `103e666` (code), report commit tagged |
+| Git tag / commit | `phase-00` → commit `2f78793` (tag must be created by the owner: tag pushes are blocked from the agent environment) |
 | Agent / author | Claude (coding agent) for SannyGrooves |
 | Time spent | ≈ 1 h 15 min wall clock (most of it build and CI time) |
 

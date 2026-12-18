@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Linus Sampler UI concepts</title>
+<style>
+@font-face { font-family: "Archivo"; src: url(../website/fonts/archivo-wdth.woff2) format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; }
+@font-face { font-family: "DSEG14"; src: url(../website/fonts/dseg14-regular.woff2) format("woff2"); font-weight: 400; }
+@font-face { font-family: "DSEG14"; src: url(../website/fonts/dseg14-bold.woff2) format("woff2"); font-weight: 700; }
+
+:root {
+  --win: #1d2227; --panel: #262c33; --unit: #2f363e; --unit-hi: #39414a; --line: #414a54;
+  --text: #d8dde2; --dim: #8b949d; --faint: #5d666f;
+  --amber: #ffb547; --amber-dim: #8a6427; --glass: #231c0e; --teal: #3fb8af; --red: #e0614f;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #0f1215; font-family: "Archivo", sans-serif; font-stretch: 92%; color: var(--text); font-size: 13px; padding: 40px; display: flex; flex-direction: column; gap: 40px; align-items: flex-start; }
+
+.frame { background: var(--win); border-radius: 8px; overflow: hidden; position: relative; box-shadow: 0 0 0 1px #000; }
+.titlebar { height: 34px; display: flex; align-items: center; padding: 0 14px; background: #171b1f; border-bottom: 1px solid #000; gap: 10px; }
+.titlebar .t { flex: 1; text-align: center; color: var(--dim); font-size: 12px; }
+.titlebar .ctl { display: flex; gap: 18px; color: var(--dim); font-size: 13px; }
+.menubar { height: 30px; display: flex; align-items: center; gap: 2px; padding: 0 8px; background: #20262b; border-bottom: 1px solid #000; }
+.menubar span { padding: 5px 11px; border-radius: 4px; color: var(--text); }
+.menubar span.open { background: var(--unit-hi); }
+
+/* header */
+.header { display: flex; align-items: stretch; gap: 14px; padding: 12px 14px; background: var(--panel); border-bottom: 1px solid #000; }
+.logo { display: flex; flex-direction: column; justify-content: center; padding-right: 6px; }
+.logo b { font-size: 21px; font-stretch: 125%; font-weight: 800; letter-spacing: -0.01em; color: var(--text); }
+.logo small { color: var(--dim); font-size: 11px; margin-top: 2px; }
+.lcd { background: var(--glass); border-radius: 4px; box-shadow: inset 0 0 0 1px #000, inset 0 2px 8px rgba(0,0,0,.6); color: var(--amber); padding: 8px 14px; display: flex; gap: 22px; align-items: center; text-shadow: 0 0 6px rgba(255,181,71,.45); }
+.lcd .cell { display: flex; flex-direction: column; gap: 3px; }
+.lcd .cap { font-size: 10px; color: var(--amber-dim); text-shadow: none; }
+.lcd .num { font-family: "DSEG14"; font-size: 20px; letter-spacing: 1px; }
+.lcd .num i { font-style: normal; color: #3a2f17; text-shadow: none; }
+.bars { display: flex; gap: 2px; align-items: flex-end; height: 22px; }
+.bars span { width: 4px; background: var(--amber); border-radius: 1px; }
+.bars span.off { background: #3a2f17; }
+.spacer { flex: 1; }
+.btn { background: var(--unit-hi); border: 1px solid #000; border-radius: 5px; color: var(--text); padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; height: 30px; font-size: 12.5px; }
+.btn.primary { background: var(--amber); color: #241a06; font-weight: 600; border-color: #6b4a14; }
+.btngrp { display: flex; gap: 6px; align-items: center; }
+.master { display: flex; flex-direction: column; justify-content: center; gap: 6px; width: 190px; }
+.master .lab { display: flex; justify-content: space-between; color: var(--dim); font-size: 11px; }
+.slider { height: 6px; background: #14181b; border-radius: 3px; position: relative; box-shadow: inset 0 0 0 1px #000; }
+.slider .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--amber); border-radius: 3px; }
+.slider .knob { position: absolute; top: -5px; width: 10px; height: 16px; background: #cfd5da; border-radius: 2px; box-shadow: 0 1px 2px #000; margin-left: -5px; }
+
+/* body */
+.body { display: flex; }
+.browser { width: 300px; background: var(--panel); border-right: 1px solid #000; display: flex; flex-direction: column; }
+.tabs { display: flex; border-bottom: 1px solid #000; }
+.tabs span { flex: 1; text-align: center; padding: 9px 0; color: var(--dim); border-right: 1px solid #000; }
+.tabs span:last-child { border-right: 0; }
+.tabs span.on { color: var(--text); background: var(--unit); box-shadow: inset 0 -2px 0 var(--amber); }
+.search { margin: 10px; height: 30px; background: #14181b; border-radius: 5px; box-shadow: inset 0 0 0 1px #000; color: var(--faint); display: flex; align-items: center; padding: 0 10px; }
+.tree { padding: 2px 6px 10px; line-height: 1; }
+.row { display: flex; align-items: center; gap: 7px; padding: 6px 8px; border-radius: 4px; white-space: nowrap; }
+.row .caret { width: 10px; color: var(--faint); font-size: 10px; }
+.row .fold { width: 13px; height: 10px; border: 1.5px solid var(--dim); border-radius: 2px; }
+.row .name { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.row.sel { background: #3b3220; outline: 1px solid var(--amber-dim); }
+.badge { font-size: 9.5px; color: var(--dim); border: 1px solid var(--line); border-radius: 3px; padding: 2px 4px; font-stretch: 100%; }
+.badge.gig { color: #e9c27a; border-color: #6b5426; }
+.badge.sfz { color: #7fd1c9; border-color: #2c6560; }
+.badge.sf2 { color: #b9a7f0; border-color: #4f4475; }
+.hint { color: var(--faint); font-size: 11px; padding: 6px 16px 12px; }
+
+.rack { flex: 1; padding: 12px; display: flex; flex-direction: column; gap: 7px; background: #1a1e22; }
+.unit { background: var(--unit); border-radius: 4px; box-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 0 0 1px #000; display: flex; align-items: center; gap: 14px; padding: 0 14px 0 0; height: 58px; position: relative; }
+.ear { width: 22px; align-self: stretch; background: #282e35; border-right: 1px solid #000; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 8px 0; border-radius: 4px 0 0 4px; }
+.ear i { width: 7px; height: 7px; border-radius: 50%; background: #11151a; box-shadow: inset 0 0 0 1.5px #4a535d; }
+.chn { font-family: "DSEG14"; color: var(--dim); font-size: 15px; width: 34px; }
+.led { width: 8px; height: 8px; border-radius: 50%; background: #1d3533; box-shadow: inset 0 0 0 1px #000; }
+.led.on { background: var(--teal); box-shadow: 0 0 8px var(--teal); }
+.namelcd { width: 300px; height: 38px; background: var(--glass); border-radius: 3px; box-shadow: inset 0 0 0 1px #000, inset 0 2px 6px rgba(0,0,0,.6); padding: 4px 10px; display: flex; flex-direction: column; justify-content: center; gap: 3px; color: var(--amber); text-shadow: 0 0 5px rgba(255,181,71,.4); }
+.namelcd b { font-weight: 600; font-size: 14px; }
+.namelcd small { color: var(--amber-dim); font-size: 10.5px; text-shadow: none; }
+.prog { height: 4px; background: #3a2f17; border-radius: 2px; overflow: hidden; margin-top: 2px; }
+.prog i { display: block; height: 100%; background: var(--amber); }
+.field { display: flex; flex-direction: column; gap: 3px; }
+.field .cap { color: var(--faint); font-size: 10px; }
+.sel-box { background: #1a1e22; border: 1px solid #000; border-radius: 4px; padding: 0 8px; height: 26px; display: flex; align-items: center; gap: 8px; min-width: 74px; justify-content: space-between; font-size: 12px; }
+.sel-box::after { content: ""; width: 6px; height: 6px; border-right: 1.5px solid var(--dim); border-bottom: 1.5px solid var(--dim); transform: rotate(45deg) translateY(-2px); }
+.vol { width: 150px; }
+.ms { display: flex; gap: 4px; }
+.ms span { width: 26px; height: 24px; border-radius: 4px; background: #1a1e22; border: 1px solid #000; display: grid; place-items: center; color: var(--dim); font-weight: 700; font-size: 11px; }
+.ms span.m.on { background: var(--red); color: #2a0d08; }
+.ms span.s.on { background: var(--amber); color: #2a1d05; }
+.meter { width: 8px; height: 40px; background: #14181b; border-radius: 2px; position: relative; overflow: hidden; box-shadow: inset 0 0 0 1px #000; }
+.meter i { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(to top, var(--teal) 70%, var(--amber) 90%); }
+.knob { width: 28px; height: 28px; border-radius: 50%; background: #1a1e22; border: 1px solid #000; position: relative; }
+.knob::after { content: ""; position: absolute; left: 50%; top: 3px; width: 2px; height: 9px; background: var(--amber); transform-origin: 50% 11px; margin-left: -1px; transform: rotate(var(--a, 0deg)); }
+.fx { display: flex; gap: 8px; align-items: center; color: var(--faint); font-size: 10px; }
+.fx .k { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.chev { color: var(--dim); font-size: 14px; width: 14px; text-align: center; }
+.unit.dim .namelcd { color: var(--amber-dim); text-shadow: none; }
+
+.options { background: #252b31; border-radius: 0 0 4px 4px; margin-top: -9px; box-shadow: 0 0 0 1px #000; padding: 12px 14px 12px 36px; display: grid; grid-template-columns: repeat(5, auto) 1fr; gap: 18px; align-items: end; }
+
+.keys { height: 112px; background: var(--panel); border-top: 1px solid #000; padding: 10px 14px 12px; display: flex; gap: 12px; }
+.keys .side { width: 150px; display: flex; flex-direction: column; gap: 6px; color: var(--dim); font-size: 11px; }
+.kb { flex: 1; position: relative; display: flex; }
+.wk { flex: 1; background: #e8eaec; border: 1px solid #6c737a; border-radius: 0 0 3px 3px; margin-right: -1px; position: relative; }
+.wk.sampled { background: #f6e2bd; }
+.wk.ks { background: #8fd8d1; }
+.wk.down { background: var(--amber); }
+.bk { position: absolute; top: 0; height: 58%; background: #16191c; border-radius: 0 0 2px 2px; z-index: 2; }
+.bk.ks { background: #2a7d76; }
+.bk.down { background: #c9821c; }
+.legend { display: flex; gap: 10px; align-items: center; }
+.sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; margin-right: 5px; vertical-align: -1px; }
+
+.status { height: 26px; background: #171b1f; border-top: 1px solid #000; display: flex; align-items: center; gap: 22px; padding: 0 14px; color: var(--faint); font-size: 11px; }
+
+/* menus */
+.menu { position: absolute; background: #2c333a; border: 1px solid #000; border-radius: 6px; box-shadow: 0 12px 30px rgba(0,0,0,.55); padding: 5px; min-width: 250px; z-index: 20; font-size: 13px; }
+.mi { display: flex; align-items: center; gap: 12px; padding: 7px 12px; border-radius: 4px; color: var(--text); }
+.mi .k { margin-left: auto; color: var(--faint); font-size: 12px; }
+.mi.hl { background: var(--amber); color: #241a06; }
+.mi.hl .k { color: #5a4110; }
+.mi .sub { margin-left: auto; color: var(--dim); }
+.mi.hl .sub { color: #241a06; }
+.mi.off { color: var(--faint); }
+.sep { height: 1px; background: #000; margin: 5px 4px; box-shadow: 0 1px 0 rgba(255,255,255,.04); }
+
+/* dialog */
+.scrim { position: absolute; inset: 0; background: rgba(8,10,12,.62); z-index: 10; }
+.dialog { position: absolute; z-index: 11; background: var(--panel); border-radius: 8px; box-shadow: 0 0 0 1px #000, 0 20px 60px rgba(0,0,0,.6); }
+.dialog h3 { font-size: 16px; font-stretch: 112%; font-weight: 700; padding: 16px 20px 12px; border-bottom: 1px solid #000; }
+.dialog .db { padding: 16px 20px; display: flex; flex-direction: column; gap: 14px; }
+.radio { display: flex; gap: 8px; }
+.radio span { padding: 7px 12px; border-radius: 5px; border: 1px solid #000; background: #1f2429; color: var(--dim); }
+.radio span.on { background: var(--unit-hi); color: var(--text); box-shadow: inset 0 -2px 0 var(--amber); }
+.input { background: #14181b; border: 1px solid #000; border-radius: 5px; height: 32px; display: flex; align-items: center; padding: 0 10px; color: var(--text); flex: 1; }
+.kv { display: grid; grid-template-columns: 120px 1fr; gap: 7px 12px; font-size: 12.5px; }
+.kv dt { color: var(--dim); }
+.foot { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 20px; border-top: 1px solid #000; }
+
+table.grid { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+table.grid th { text-align: left; color: var(--dim); font-weight: 500; padding: 8px 10px; border-bottom: 1px solid #000; background: #22282e; }
+table.grid td { padding: 8px 10px; border-bottom: 1px solid #2c333a; }
+table.grid tr.sel td { background: #3b3220; }
+.num { font-variant-numeric: tabular-nums; }
+.pill { font-size: 11px; padding: 2px 7px; border-radius: 10px; border: 1px solid var(--line); color: var(--dim); }
+.pill.p { color: var(--amber); border-color: var(--amber-dim); }
+.pill.h { color: var(--teal); border-color: #2c6560; }
+</style>
+</head>
+<body>
+
+<!-- 1. MAIN WINDOW ------------------------------------------------------- -->
+<div class="frame" id="main" style="width:1600px;height:1000px;display:flex;flex-direction:column">
+  <div class="titlebar"><span class="t">Linus Sampler — Film Score Template.lsession</span><span class="ctl">–&nbsp;&nbsp;▢&nbsp;&nbsp;✕</span></div>
+  <div class="menubar"><span>File</span><span>Edit</span><span>Channels</span><span>Library</span><span>Effects</span><span>View</span><span>Help</span></div>
+  <div class="header">
+    <div class="logo"><b>Linus Sampler</b><small>16-part streaming sampler</small></div>
+    <div class="lcd">
+      <div class="cell"><span class="cap">Voices</span><span class="num">037<i>/</i>128</span></div>
+      <div class="cell"><span class="cap">Disk streams</span><span class="num">022<i>/</i>200</span></div>
+      <div class="cell"><span class="cap">CPU</span><span class="num">14<i>%</i></span></div>
+      <div class="cell"><span class="cap">Stream buffers</span><div class="bars" id="bufbars"></div></div>
+    </div>
+    <div class="master"><div class="lab"><span>Master volume</span><span>−3.0 dB</span></div><div class="slider"><div class="fill" style="width:78%"></div><div class="knob" style="left:78%"></div></div></div>
+    <div class="spacer"></div>
+    <div class="btngrp"><span class="btn">Open session</span><span class="btn">Save</span><span class="btn primary">+ Add channel</span></div>
+  </div>
+  <div class="body" style="flex:1;min-height:0">
+    <div class="browser">
+      <div class="tabs"><span class="on">Library</span><span>Favourites</span><span>Maps</span></div>
+      <div class="search">Search instruments</div>
+      <div class="tree" id="tree1"></div>
+    </div>
+    <div class="rack" id="rack1"></div>
+  </div>
+  <div class="keys">
+    <div class="side"><span style="color:var(--text)">Channel 01 keyboard</span><div class="legend"><span><i class="sw" style="background:#f6e2bd"></i>Sampled</span></div><div class="legend"><span><i class="sw" style="background:#8fd8d1"></i>Keyswitch</span></div><div class="legend"><span><i class="sw" style="background:var(--amber)"></i>Playing</span></div></div>
+    <div class="kb" id="kb1"></div>
+  </div>
+  <div class="status"><span>ASIO · Focusrite USB · 48 kHz · 128 samples (2.7 ms)</span><span>MIDI in: Keystation 61, loopMIDI Port</span><span style="margin-left:auto">Concept design — not a screenshot of shipping software</span></div>
+</div>
+
+<!-- 2. FILE MENU ---------------------------------------------------------- -->
+<div class="frame" id="filemenu" style="width:760px;height:560px">
+  <div class="titlebar"><span class="t">Linus Sampler — Film Score Template.lsession</span><span class="ctl">–&nbsp;&nbsp;▢&nbsp;&nbsp;✕</span></div>
+  <div class="menubar"><span class="open">File</span><span>Edit</span><span>Channels</span><span>Library</span><span>Effects</span><span>View</span><span>Help</span></div>
+  <div class="header" style="opacity:.55"><div class="logo"><b>Linus Sampler</b><small>16-part streaming sampler</small></div></div>
+  <div class="rack" style="opacity:.4;height:400px" id="rack2"></div>
+  <div class="menu" style="left:8px;top:62px;width:300px">
+    <div class="mi">New session<span class="k">Ctrl+N</span></div>
+    <div class="mi">Open session…<span class="k">Ctrl+O</span></div>
+    <div class="mi">Open recent<span class="sub">▸</span></div>
+    <div class="sep"></div>
+    <div class="mi">Save session<span class="k">Ctrl+S</span></div>
+    <div class="mi hl">Save session as…<span class="k">Ctrl+Shift+S</span></div>
+    <div class="sep"></div>
+    <div class="mi">Import LSCP script…</div>
+    <div class="mi">Export LSCP script…</div>
+    <div class="mi">Export MIDI instrument maps…</div>
+    <div class="sep"></div>
+    <div class="mi">Audio and MIDI settings…<span class="k">Ctrl+,</span></div>
+    <div class="sep"></div>
+    <div class="mi">Quit<span class="k">Alt+F4</span></div>
+  </div>
+</div>
+
+<!-- 3. LIBRARY CONTEXT MENU ---------------------------------------------- -->
+<div class="frame" id="ctxmenu" style="width:760px;height:560px;display:flex">
+  <div class="browser" style="width:330px">
+    <div class="tabs"><span class="on">Library</span><span>Favourites</span><span>Maps</span></div>
+    <div class="search">Search instruments</div>
+    <div class="tree" id="tree2"></div>
+  </div>
+  <div class="rack" style="opacity:.35" id="rack3"></div>
+  <div class="menu" style="left:200px;top:178px;width:260px">
+    <div class="mi hl">Load into channel<span class="sub">▸</span></div>
+    <div class="mi">Add to MIDI map<span class="sub">▸</span></div>
+    <div class="mi">Add to favourites<span class="sub">▸</span></div>
+    <div class="sep"></div>
+    <div class="mi">Cut<span class="k">Ctrl+X</span></div>
+    <div class="mi">Copy<span class="k">Ctrl+C</span></div>
+    <div class="mi off">Paste<span class="k">Ctrl+V</span></div>
+    <div class="mi">Rename<span class="k">F2</span></div>
+    <div class="mi">Edit description…</div>
+    <div class="sep"></div>
+    <div class="mi">Show in Explorer</div>
+    <div class="mi">Remove from library<span class="k">Del</span></div>
+  </div>
+  <div class="menu" style="left:462px;top:173px;min-width:230px">
+    <div class="mi">01 Grand Piano (Studio)</div>
+    <div class="mi">02 Warm Strings</div>
+    <div class="mi">03 Brush Kit</div>
+    <div class="mi">04 Upright Bass</div>
+    <div class="mi hl">05 Empty</div>
+    <div class="sep"></div>
+    <div class="mi">New channel</div>
+  </div>
+</div>
+
+<!-- 4. LOAD INSTRUMENT DIALOG --------------------------------------------- -->
+<div class="frame" id="loaddlg" style="width:900px;height:620px">
+  <div class="titlebar"><span class="t">Linus Sampler</span><span class="ctl">–&nbsp;&nbsp;▢&nbsp;&nbsp;✕</span></div>
+  <div class="rack" style="height:586px" id="rack4"></div>
+  <div class="scrim"></div>
+  <div class="dialog" style="left:150px;top:80px;width:600px">
+    <h3>Load instrument into channel 05</h3>
+    <div class="db">
+      <div class="radio"><span class="on">From file</span><span>From library</span><span>From favourites</span></div>
+      <div style="display:flex;gap:8px"><div class="input">D:/Sounds/Orchestral/Solo Cello Legato.gig</div><span class="btn">Browse…</span></div>
+      <div class="field"><span class="cap">Instrument in this file</span><div class="sel-box" style="width:100%">2 · Solo Cello — Legato (keyswitched)</div></div>
+      <dl class="kv">
+        <dt>Format</dt><dd>GigaStudio, version 3</dd>
+        <dt>Product</dt><dd>Solo Strings Vol. 1</dd>
+        <dt>Key range</dt><dd>C2 – A5, keyswitches C0 – E0</dd>
+        <dt>Size on disk</dt><dd>1.84 GB (streamed; 96 MB kept in RAM)</dd>
+      </dl>
+      <div class="field"><span class="cap">Loading</span><div class="prog" style="height:6px"><i style="width:64%"></i></div><span style="color:var(--dim);font-size:11.5px">64% — other channels keep playing while this loads</span></div>
+    </div>
+    <div class="foot"><span class="btn">Cancel</span><span class="btn primary">Load</span></div>
+  </div>
+</div>
+
+<!-- 5. FX SENDS & CHAINS --------------------------------------------------- -->
+<div class="frame" id="fxpanel" style="width:1100px;height:440px">
+  <div class="titlebar"><span class="t">Effects — Linus Sampler</span><span class="ctl">–&nbsp;&nbsp;▢&nbsp;&nbsp;✕</span></div>
+  <div style="display:grid;grid-template-columns:380px 1fr;height:406px">
+    <div style="background:var(--panel);border-right:1px solid #000;padding:16px;display:flex;flex-direction:column;gap:12px">
+      <div style="font-weight:700;font-size:15px;font-stretch:112%">Sends on channel 02 · Warm Strings</div>
+      <div id="sends"></div>
+      <span class="btn" style="align-self:flex-start">+ Add send</span>
+      <p style="color:var(--faint);font-size:11.5px;line-height:1.5;max-width:330px">Each send's level follows its MIDI controller, so a sequencer can ride reverb and chorus in real time.</p>
+    </div>
+    <div style="padding:16px;display:flex;flex-direction:column;gap:14px;background:#1a1e22">
+      <div style="display:flex;align-items:center;gap:10px"><span style="font-weight:700;font-size:15px;font-stretch:112%">Send effect chains</span><span style="color:var(--faint);font-size:12px">Effects in a chain run in order; chains run side by side.</span></div>
+      <div id="chains" style="display:flex;flex-direction:column;gap:12px"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 6. MIDI INSTRUMENT MAP ----------------------------------------------- -->
+<div class="frame" id="mapeditor" style="width:1100px;height:410px">
+  <div class="titlebar"><span class="t">MIDI instrument maps — Linus Sampler</span><span class="ctl">–&nbsp;&nbsp;▢&nbsp;&nbsp;✕</span></div>
+  <div style="display:flex;gap:10px;align-items:center;padding:12px 16px;background:var(--panel);border-bottom:1px solid #000">
+    <div class="sel-box" style="min-width:240px">General MIDI Set (default)</div><span class="btn">Rename</span><span class="btn">+ New map</span>
+    <span class="spacer"></span><span style="color:var(--dim);font-size:12px">Used by channels 01, 02, 05</span><span class="btn primary">+ Map instrument</span>
+  </div>
+  <table class="grid" id="maptable"></table>
+  <div style="padding:12px 16px;color:var(--faint);font-size:11.5px">Bank select is stored until the next program change. Load modes: on demand frees memory when unused, hold keeps it loaded after first use, persistent loads at once.</div>
+</div>
+
+<script>
+// Stream buffer bars
+const bb = document.getElementById('bufbars');
+[9,8,9,7,9,9,6,8,9,5,9,8].forEach(v=>{ for(let i=0;i<1;i++){} const s=document.createElement('span'); s.style.height=(v*2.4)+'px'; bb.appendChild(s); });
+
+// Library tree
+const treeData = [
+  [0,'▾','Orchestral',null,''],[1,'▾','Strings',null,''],[2,'','Warm Strings','sfz',''],[2,'','Solo Cello Legato','gig',''],[2,'','Pizzicato Section','sfz',''],
+  [1,'▸','Brass',null,''],[1,'▸','Woodwinds',null,''],
+  [0,'▾','Keys',null,''],[1,'','Grand Piano (Studio)','gig',''],[1,'','Tine Electric Piano','sf2',''],[1,'','Upright Felt Piano','sfz',''],
+  [0,'▾','Drums',null,''],[1,'','Brush Kit','gig','sel'],[1,'','Vintage Funk Kit','sf2',''],[1,'','Room Toms','sfz',''],
+  [0,'▸','Bass',null,''],[0,'▸','Choir & Voices',null,''],[0,'▸','General MIDI',null,'']
+];
+function tree(el, n, selName){
+  treeData.slice(0, n).forEach(([lvl,caret,name,fmt,cls])=>{
+    if (selName) cls = (name===selName)?'sel':'';
+    const r=document.createElement('div'); r.className='row '+cls; r.style.paddingLeft=(8+lvl*16)+'px';
+    r.innerHTML = fmt ? `<span class="caret"></span><span class="name">${name}</span><span class="badge ${fmt}">${fmt.toUpperCase()}</span>`
+                      : `<span class="caret">${caret}</span><span class="fold"></span><span class="name">${name}</span>`;
+    el.appendChild(r);
+  });
+}
+tree(document.getElementById('tree1'), 18);
+tree(document.getElementById('tree2'), 18, 'Solo Cello Legato');
+document.getElementById('tree1').insertAdjacentHTML('afterend','<div class="hint">12,408 instruments in library · last scan 2 min ago</div>');
+
+// Rack units
+const chans = [
+  ['01','Grand Piano (Studio)','GIG · 1.2 GB streamed','1','Main',72,1,0,0,[60,20],1],
+  ['02','Warm Strings','SFZ · 640 MB streamed','2','Aux 1',64,1,0,0,[95,45],1],
+  ['03','Brush Kit','GIG · drum kit','10','Aux 2',80,0,0,0,[20,0],1],
+  ['04','Upright Bass','SFZ · round-robin ×4','3','Main',70,1,0,1,[10,0],1],
+  ['05','Solo Cello Legato','Loading 64%','4','Aux 3',66,0,0,0,[0,0],0,64],
+  ['06','Choir Aahs','SF2 · General MIDI bank','5','Aux 1',58,0,1,0,[70,30],1],
+  ['07','Tine Electric Piano','SF2','6','Main',60,0,0,0,[15,0],1],
+  ['08','Empty','Click to load an instrument','7','Main',75,0,0,0,[0,0],0],
+];
+function rack(el, n, expand){
+  chans.slice(0,n).forEach((c,i)=>{
+    const [ch,name,sub,midi,out,vol,act,mute,solo,fx,loaded,prog]=c;
+    const u=document.createElement('div'); u.className='unit'+(name==='Empty'?' dim':'');
+    u.innerHTML = `<div class="ear"><i></i><i></i></div>
+      <span class="chn">${ch}</span><span class="led ${act?'on':''}"></span>
+      <div class="namelcd"><b>${name}</b>${prog?`<div class="prog"><i style="width:${prog}%"></i></div>`:`<small>${sub}</small>`}</div>
+      <div class="field"><span class="cap">MIDI ch</span><div class="sel-box">${midi}</div></div>
+      <div class="field"><span class="cap">Output</span><div class="sel-box">${out}</div></div>
+      <div class="field vol"><span class="cap">Volume</span><div class="slider" style="margin-top:6px"><div class="fill" style="width:${vol}%"></div><div class="knob" style="left:${vol}%"></div></div></div>
+      <div class="ms"><span class="m ${mute?'on':''}">M</span><span class="s ${solo?'on':''}">S</span></div>
+      <div class="fx"><div class="k"><div class="knob" style="--a:${-135+fx[0]*2.7}deg"></div>Rev</div><div class="k"><div class="knob" style="--a:${-135+fx[1]*2.7}deg"></div>Cho</div></div>
+      <div class="meter"><i style="height:${act?[62,48,0,40,0,35,0,0][i]:0}%"></i></div>
+      <span class="spacer"></span><span class="chev">${expand===i?'▾':'▸'}</span>`;
+    el.appendChild(u);
+    if (expand===i){
+      const o=document.createElement('div'); o.className='options';
+      o.innerHTML = `<div class="field"><span class="cap">MIDI input</span><div class="sel-box" style="min-width:150px">All enabled inputs</div></div>
+        <div class="field"><span class="cap">MIDI instrument map</span><div class="sel-box" style="min-width:170px">General MIDI Set</div></div>
+        <div class="field"><span class="cap">Reverb send · CC 91</span><div class="sel-box">Chain 1</div></div>
+        <div class="field"><span class="cap">Chorus send · CC 93</span><div class="sel-box">Aux 4</div></div>
+        <div class="field"><span class="cap">Voices</span><div class="sel-box" style="min-width:50px">14</div></div>
+        <div style="display:flex;gap:8px;justify-content:flex-end"><span class="btn">Reset channel</span><span class="btn">Remove</span></div>`;
+      el.appendChild(o);
+    }
+  });
+}
+rack(document.getElementById('rack1'), 8, 1);
+document.getElementById('rack1').insertAdjacentHTML('beforeend','<div style="height:58px;border:1.5px dashed #414a54;border-radius:4px;display:grid;place-items:center;color:#8b949d">+ Add channel (up to 16 per instance)</div>');
+rack(document.getElementById('rack2'), 6, -1);
+rack(document.getElementById('rack3'), 7, -1);
+rack(document.getElementById('rack4'), 8, -1);
+
+// Keyboard: C1..C6 (61 keys)
+const kb=document.getElementById('kb1');
+const whitesPerOct=[0,2,4,5,7,9,11], blackPos={1:0,3:1,6:3,8:4,10:5};
+let whites=[]; for(let n=24;n<=84;n++){ if(whitesPerOct.includes(n%12)) whites.push(n); }
+const down=[60,64,67,48];
+whites.forEach(n=>{ const w=document.createElement('div'); let cls='wk'; if(n<=28) cls+=' ks'; else if(n>=36&&n<=81) cls+=' sampled'; if(down.includes(n)) cls+=' down'; w.className=cls; kb.appendChild(w); });
+const ww=100/whites.length;
+for(let n=24;n<=84;n++){ if(!whitesPerOct.includes(n%12)){ const idx=whites.indexOf(n-1); const b=document.createElement('div'); let cls='bk'; if(n<=28) cls+=' ks'; if(down.includes(n)) cls+=' down'; b.className=cls; b.style.left=`calc(${(idx+1)*ww}% - ${ww*0.3}%)`; b.style.width=`${ww*0.6}%`; kb.appendChild(b);} }
+
+// Sends
+const sends=[['Reverb send','91',58,'Chain 1 · position 1'],['Chorus send','93',34,'Aux 4 (host output)'],['Delay throw','12',0,'Chain 2 · position 1']];
+document.getElementById('sends').innerHTML = sends.map(([n,cc,l,dst])=>`
+  <div class="unit" style="height:auto;padding:12px 14px;flex-direction:column;align-items:stretch;gap:10px;margin-bottom:10px">
+    <div style="display:flex;justify-content:space-between"><b>${n}</b><span style="color:var(--dim)">MIDI CC ${cc}</span></div>
+    <div class="slider"><div class="fill" style="width:${l}%"></div><div class="knob" style="left:${l}%"></div></div>
+    <div style="display:flex;justify-content:space-between;color:var(--dim);font-size:11.5px"><span>Level ${(l/100).toFixed(2)}</span><span>To: ${dst}</span></div>
+  </div>`).join('');
+
+// Chains
+const chains=[['Chain 1','Hall',[['Hall reverb',[['Size',70],['Decay',55],['Pre-delay',20],['Mix',100]]],['Low-cut EQ',[['Freq',30],['Slope',50]]]]],
+              ['Chain 2','Throws',[['Tape delay',[['Time',45],['Feedback',38],['Tone',60]]],['Chorus',[['Rate',25],['Depth',40]]],['Compressor',[['Thresh',55],['Ratio',35],['Release',45]]]]]];
+document.getElementById('chains').innerHTML = chains.map(([id,nm,fx])=>`
+  <div style="background:var(--panel);border-radius:6px;box-shadow:0 0 0 1px #000;padding:12px">
+    <div style="display:flex;gap:10px;align-items:center;margin-bottom:10px"><b>${id}</b><span style="color:var(--dim)">${nm} · Main output</span><span class="spacer"></span><span class="btn">+ Insert effect</span></div>
+    <div style="display:flex;gap:10px;align-items:stretch">${fx.map(([fn,ps],i)=>`
+      ${i?'<div style="align-self:center;color:var(--faint);font-size:18px">›</div>':''}
+      <div class="unit" style="height:auto;flex-direction:column;align-items:flex-start;padding:10px 12px;gap:10px;flex:1">
+        <div style="display:flex;width:100%;justify-content:space-between"><b>${fn}</b><span class="led on"></span></div>
+        <div class="fx" style="gap:12px">${ps.map(([p,v])=>`<div class="k"><div class="knob" style="--a:${-135+v*2.7}deg"></div>${p}</div>`).join('')}</div>
+      </div>`).join('')}
+    </div>
+  </div>`).join('');
+
+// Map table
+const rows=[['0','0','Grand Piano','Keys/Grand Piano (Studio).gig','0','Persistent','1.00'],['0','4','Electric Piano','Keys/Tine Electric Piano.sf2','0','Hold','0.90'],['0','24','Nylon Guitar','GM/General MIDI.sf2','24','On demand','1.00'],['0','32','Upright Bass','Bass/Upright Bass.sfz','0','Hold','1.10'],['0','48','Strings','Orchestral/Strings/Warm Strings.sfz','0','Persistent','0.85','sel'],['0','52','Choir Aahs','GM/General MIDI.sf2','52','On demand','0.95'],['128','0','Standard Kit','GM/General MIDI.sf2','128','On demand','1.00'],['128','40','Brush Kit','Drums/Brush Kit.gig','0','Hold','1.00']];
+document.getElementById('maptable').innerHTML = '<tr><th>Bank</th><th>Program</th><th>Name</th><th>Instrument file</th><th>Index</th><th>Load mode</th><th>Volume</th></tr>' +
+  rows.map(r=>`<tr class="${r[7]||''}"><td class="num">${r[0]}</td><td class="num">${r[1]}</td><td>${r[2]}</td><td style="color:var(--dim)">${r[3]}</td><td class="num">${r[4]}</td><td><span class="pill ${r[5]==='Persistent'?'p':r[5]==='Hold'?'h':''}">${r[5]}</span></td><td class="num">${r[6]}</td></tr>`).join('');
+</script>
+</body>
+</html>

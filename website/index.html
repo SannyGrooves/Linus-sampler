@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linus Sampler — a 16-part streaming sampler for Windows</title>
+<meta name="description" content="Linus Sampler is a 16-part software sampler for Windows, as a VST3 plugin and a standalone app. It streams SFZ, SoundFont 2 and GigaStudio instruments from disk. In development.">
+<style>
+@font-face { font-family: "Archivo"; src: url(fonts/archivo-wdth.woff2) format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
+@font-face { font-family: "DSEG14"; src: url(fonts/dseg14-regular.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+
+:root {
+  --alu: #dfe2e5;
+  --alu-deep: #cdd2d6;
+  --ink: #1c2228;
+  --ink-soft: #49525b;
+  --graphite: #2b3138;
+  --rule: #a9b0b6;
+  --amber: #ffb547;
+  --glass: #231c0e;
+  --teal: #3fb8af;
+  --measure: 64ch;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body {
+  margin: 0; background: var(--alu); color: var(--ink);
+  font-family: "Archivo", system-ui, sans-serif; font-stretch: 100%;
+  font-size: 1.125rem; line-height: 1.55; -webkit-font-smoothing: antialiased;
+}
+img { max-width: 100%; height: auto; display: block; }
+a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 2px; }
+
+.wrap { width: min(1240px, 100% - 48px); margin-inline: auto; }
+
+/* nav */
+.nav { display: flex; align-items: baseline; gap: 28px; padding: 22px 0; }
+.wordmark { font-stretch: 125%; font-weight: 800; font-size: 1.25rem; letter-spacing: -0.01em; text-decoration: none; }
+.nav nav { margin-left: auto; }
+.nav ul { display: flex; flex-wrap: wrap; row-gap: 6px; gap: 24px; list-style: none; margin: 0; padding: 0; font-size: 1rem; }
+.nav li { white-space: nowrap; }
+.nav a { text-decoration: none; color: var(--ink-soft); }
+.nav a:hover { color: var(--ink); text-decoration: underline; }
+
+/* hero */
+.hero { padding: 48px 0 0; }
+.hero h1 {
+  font-stretch: 125%; font-weight: 800; letter-spacing: -0.025em; line-height: 1.02;
+  font-size: clamp(2.6rem, 6.4vw, 5.6rem); margin: 0; max-width: 15ch;
+}
+.hero .lede { max-width: var(--measure); font-size: 1.25rem; color: var(--ink-soft); margin: 28px 0 0; }
+.actions { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 32px; align-items: center; }
+.button {
+  display: inline-block; text-decoration: none; font-weight: 600; font-size: 1rem;
+  padding: 13px 22px; border-radius: 3px; border: 1.5px solid var(--ink);
+}
+.button.solid { background: var(--ink); color: var(--alu); }
+.button.solid:hover { background: var(--graphite); }
+.status-note { font-size: 1rem; color: var(--ink-soft); }
+.status-note b { color: var(--ink); font-weight: 600; }
+
+/* the rack panel: the one loud element */
+.rack {
+  margin-top: 56px; background: var(--graphite); color: #d8dde2;
+  border-radius: 6px; display: grid; grid-template-columns: 34px 1fr 34px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 1px 0 #fff, 0 24px 48px -24px rgba(28,34,40,.55);
+}
+.ear { display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 16px 0; background: #252b31; }
+.ear:first-child { border-radius: 6px 0 0 6px; } .ear:last-child { border-radius: 0 6px 6px 0; }
+.ear i { width: 11px; height: 11px; border-radius: 50%; background: #13171b; box-shadow: inset 0 0 0 2px #4a535d; }
+.panel { display: grid; grid-template-columns: 1fr auto; gap: 28px; align-items: center; padding: 26px 30px; }
+.lcd {
+  background: var(--glass); border-radius: 4px; padding: 20px 24px; min-width: 0;
+  box-shadow: inset 0 0 0 1.5px #000, inset 0 3px 14px rgba(0,0,0,.65);
+}
+.lcd .line {
+  font-family: "DSEG14", monospace; color: var(--amber); white-space: pre-wrap; overflow: hidden;
+  font-size: clamp(1.2rem, 3.6vw, 2.9rem); letter-spacing: .04em;
+  text-shadow: 0 0 10px rgba(255,181,71,.5);
+}
+.lcd .line.small { font-size: clamp(.8rem, 1.6vw, 1.15rem); color: #c48a35; text-shadow: none; margin-top: 10px; }
+.controls { display: grid; grid-template-columns: repeat(4, auto); gap: 10px 18px; font-size: .8rem; color: #8b949d; }
+.ctl { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.led { width: 10px; height: 10px; border-radius: 50%; background: #1d3533; box-shadow: inset 0 0 0 1px #000; }
+.led.on { background: var(--teal); box-shadow: 0 0 10px var(--teal); }
+.knob { width: 38px; height: 38px; border-radius: 50%; background: #1a1e22; border: 1.5px solid #000; position: relative; }
+.knob::after { content: ""; position: absolute; left: 50%; top: 4px; width: 2px; height: 12px; margin-left: -1px; background: var(--amber); transform-origin: 50% 15px; transform: rotate(var(--a)); }
+
+/* sections */
+section { padding: 112px 0 0; }
+h2 {
+  font-stretch: 125%; font-weight: 800; letter-spacing: -0.02em; line-height: 1.08;
+  font-size: clamp(1.9rem, 3.6vw, 3rem); margin: 0 0 18px; max-width: 22ch;
+}
+.intro { max-width: var(--measure); color: var(--ink-soft); margin: 0 0 40px; }
+
+/* screens */
+figure { margin: 0; }
+.shot img { border-radius: 8px; box-shadow: 0 0 0 1px rgba(0,0,0,.35), 0 30px 60px -30px rgba(28,34,40,.6); }
+figcaption { font-size: .95rem; color: var(--ink-soft); margin-top: 14px; max-width: var(--measure); }
+figcaption b { color: var(--ink); font-weight: 600; }
+.shots { display: grid; grid-template-columns: repeat(2, 1fr); gap: 56px 40px; margin-top: 64px; align-items: start; }
+.shot.side { grid-column: 1 / -1; display: grid; grid-template-columns: 7fr 4fr; gap: 40px; align-items: end; }
+.shot.side figcaption { margin-top: 0; }
+.shot.wide { grid-column: 1 / -1; }
+.concept-flag {
+  display: inline-block; font-size: .9rem; border: 1.5px solid var(--ink); border-radius: 3px; padding: 4px 10px; margin-bottom: 18px;
+}
+
+/* features: spec-sheet rows */
+.spec { border-top: 2px solid var(--ink); }
+.spec-row { display: grid; grid-template-columns: minmax(220px, 1fr) 2fr; gap: 12px 48px; padding: 30px 0; border-bottom: 1px solid var(--rule); }
+.spec-row h3 { margin: 0; font-stretch: 115%; font-weight: 700; font-size: 1.35rem; line-height: 1.2; letter-spacing: -0.01em; }
+.spec-row p { margin: 0; max-width: var(--measure); }
+.spec-row ul { margin: 12px 0 0; padding-left: 1.1em; color: var(--ink-soft); max-width: var(--measure); }
+.spec-row li { margin: 4px 0; }
+
+/* tech table */
+table.tech { width: 100%; border-collapse: collapse; font-size: 1.05rem; }
+table.tech th, table.tech td { text-align: left; padding: 14px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+table.tech th { width: 30%; font-weight: 600; padding-right: 24px; }
+table.tech td { color: var(--ink-soft); }
+table.tech tr:first-child th, table.tech tr:first-child td { border-top: 2px solid var(--ink); }
+
+/* roadmap: a real sequence, so numbered */
+.roadmap { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; border-top: 2px solid var(--ink); }
+.roadmap li { padding: 20px 20px 24px 0; border-bottom: 1px solid var(--rule); }
+.roadmap .n { font-family: "DSEG14", monospace; font-size: 1.4rem; color: var(--rule); }
+.roadmap .done .n { color: var(--ink); }
+.roadmap h3 { font-size: 1.05rem; font-weight: 700; margin: 8px 0 4px; line-height: 1.25; }
+.roadmap p { margin: 0; font-size: .95rem; color: var(--ink-soft); }
+.roadmap .done p b { color: var(--ink); font-weight: 600; }
+.build { display: grid; grid-template-columns: 1fr 1.2fr; gap: 40px; align-items: center; margin-top: 56px; }
+.build img { border-radius: 6px; box-shadow: 0 0 0 1px rgba(0,0,0,.3); }
+
+footer { margin-top: 120px; padding: 40px 0 56px; border-top: 2px solid var(--ink); font-size: .95rem; color: var(--ink-soft); }
+footer p { max-width: 80ch; margin: 0 0 10px; }
+
+@media (max-width: 900px) {
+  .panel { grid-template-columns: 1fr; }
+  .controls { grid-template-columns: repeat(4, 1fr); }
+  .shots { grid-template-columns: 1fr; }
+  .spec-row { grid-template-columns: 1fr; }
+  .roadmap { grid-template-columns: repeat(2, 1fr); }
+  .build { grid-template-columns: 1fr; }
+  .shot.side { grid-template-columns: 1fr; gap: 0; }
+  .shot.side figcaption { margin-top: 14px; }
+  .nav ul { gap: 16px; }
+}
+@media (max-width: 560px) {
+  .nav { flex-wrap: wrap; }
+  .nav nav { margin-left: 0; width: 100%; }
+  .rack { grid-template-columns: 14px 1fr 14px; }
+  .ear i { width: 7px; height: 7px; }
+  .panel { padding: 18px 16px; }
+  .roadmap { grid-template-columns: 1fr; }
+  table.tech th { width: 40%; }
+}
+</style>
+</head>
+<body>
+
+<header class="wrap nav">
+  <a class="wordmark" href="#top">Linus Sampler</a>
+  <nav aria-label="Main">
+    <ul>
+      <li><a href="#screens">Screens</a></li>
+      <li><a href="#features">What it does</a></li>
+      <li><a href="#specs">Specs</a></li>
+      <li><a href="#roadmap">Roadmap</a></li>
+      <li><a href="https://github.com/SannyGrooves/linus-sampler">GitHub</a></li>
+    </ul>
+  </nav>
+</header>
+
+<main id="top">
+  <div class="wrap hero">
+    <h1>Big sample libraries, streamed straight from disk.</h1>
+    <p class="lede">Linus Sampler is a 16-part software sampler for Windows, as a VST3 plugin and a standalone app.
+      It plays SFZ, SoundFont&nbsp;2 and GigaStudio instruments, streams them from disk so they barely touch your RAM,
+      and gives every part its own MIDI channel, output and MIDI-controlled effect sends.</p>
+    <div class="actions">
+      <a class="button solid" href="#screens">See the screens</a>
+      <p class="status-note"><b>In development.</b> The first build runs and passes plugin validation; the sound engine is next.</p>
+    </div>
+
+    <div class="rack" aria-label="Linus Sampler front panel">
+      <div class="ear"><i></i><i></i></div>
+      <div class="panel">
+        <div class="lcd" role="img" aria-label="Display: Linus Sampler, 16 parts, streaming from disk">
+          <div class="line" id="lcd1">LINUS SAMPLER</div>
+          <div class="line small" id="lcd2">16 PARTS  VST3 + STANDALONE  WINDOWS</div>
+        </div>
+        <div class="controls" aria-hidden="true">
+          <div class="ctl"><span class="led on"></span>MIDI</div>
+          <div class="ctl"><span class="led on"></span>Disk</div>
+          <div class="ctl"><span class="led"></span>Clip</div>
+          <div class="ctl"><span class="led on"></span>Sync</div>
+          <div class="ctl"><span class="knob" style="--a:-40deg"></span>Volume</div>
+          <div class="ctl"><span class="knob" style="--a:30deg"></span>Reverb</div>
+          <div class="ctl"><span class="knob" style="--a:-95deg"></span>Chorus</div>
+          <div class="ctl"><span class="knob" style="--a:75deg"></span>Part</div>
+        </div>
+      </div>
+      <div class="ear"><i></i><i></i></div>
+    </div>
+  </div>
+
+  <section id="screens" class="wrap">
+    <h2>Every part on one rack.</h2>
+    <p class="intro">Each sampler channel sits in its own rack unit: instrument, MIDI channel, output, volume, mute, solo and effect sends,
+      with a library browser on the left and a keyboard that shows which keys are sampled and which are keyswitches.</p>
+    <p class="concept-flag">These screens are design concepts for the planned interface, not screenshots of a released app.</p>
+
+    <figure class="shot">
+      <a href="images/gui-main-window.png" aria-label="Open the main window concept at full size"><img src="images/gui-main-window.png" width="2400" height="1500" alt="Concept of the Linus Sampler main window: a header with voice, disk-stream and CPU readouts; a library browser on the left; eight channel rack units with instrument names, MIDI channels, outputs, volume, mute, solo and send knobs; and a keyboard at the bottom with keyswitch keys in teal."></a>
+      <figcaption><b>Main window.</b> Eight of sixteen parts loaded, channel 02 expanded to show its MIDI input, instrument map and where its reverb and chorus sends go.
+        The readout at the top counts voices and disk streams against their limits, so you can see how hard the sampler is working.</figcaption>
+    </figure>
+
+    <div class="shots">
+      <figure class="shot">
+        <img src="images/menu-file.png" width="1140" height="840" loading="lazy" alt="Concept of the File menu: new, open, open recent, save, save as, import and export LSCP script, export MIDI instrument maps, audio and MIDI settings, quit.">
+        <figcaption><b>File menu.</b> Sessions save every part, route and send. LSCP scripts bring setups over from LinuxSampler-style tools.</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="images/menu-library-context.png" width="1140" height="840" loading="lazy" alt="Concept of the library browser with a right-click menu open on Solo Cello Legato, showing Load into channel with a submenu listing channels 01 to 05.">
+        <figcaption><b>Library menu.</b> Right-click any instrument to load it into a channel, add it to a MIDI map or keep it in your favourites.</figcaption>
+      </figure>
+      <figure class="shot side">
+        <img src="images/gui-load-instrument.png" width="1350" height="930" loading="lazy" alt="Concept of the Load instrument dialog for channel 05: from file, library or favourites; a file path; a menu to pick the instrument inside the file; format, product, key range and size details; and a loading bar at 64 percent.">
+        <figcaption><b>Loading an instrument.</b> Pick which instrument inside a file you want and see its key range first. Loading runs in the background while the other parts keep playing.</figcaption>
+      </figure>
+      <figure class="shot wide">
+        <img src="images/gui-effects.png" width="1650" height="660" loading="lazy" alt="Concept of the effects window: three sends on channel 02 controlled by MIDI CC 91, 93 and 12, and two send effect chains, a hall reverb with low-cut EQ and a tape delay into chorus into compressor.">
+        <figcaption><b>Effects.</b> Each send follows a MIDI controller, so your sequencer can ride the reverb. Send it to a built-in effect chain or out to your DAW's own effects.</figcaption>
+      </figure>
+      <figure class="shot wide">
+        <img src="images/gui-midi-maps.png" width="1650" height="615" loading="lazy" alt="Concept of the MIDI instrument map editor: a table of bank and program numbers mapped to instruments, with load mode and volume per entry.">
+        <figcaption><b>MIDI instrument maps.</b> Map bank and program changes to instruments, so a keyboard or a General MIDI file can switch sounds on its own.
+          Choose per sound whether it stays in memory or loads when it's first needed.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="features" class="wrap">
+    <h2>What it's being built to do.</h2>
+    <p class="intro">The feature set follows LinuxSampler's design, rebuilt from scratch as a modern Windows plugin.</p>
+    <div class="spec">
+      <div class="spec-row">
+        <h3>Play libraries bigger than your RAM</h3>
+        <div><p>Only the start of each sample is kept in memory; the rest streams from disk while you play. A meter shows how full the stream buffers are, and you set how many voices and streams the sampler may use.</p>
+          <ul><li>When notes run past the voice limit, the oldest voices fade out instead of clicking.</li><li>Two plugin instances loading the same instrument share its samples in memory.</li></ul></div>
+      </div>
+      <div class="spec-row">
+        <h3>Run an arrangement from one instance</h3>
+        <div><p>Up to 16 parts, each with its own instrument, MIDI channel, volume, mute and solo. Send any part to the main output or one of seven extra stereo outputs, so it gets its own mixer channel in your DAW.</p></div>
+      </div>
+      <div class="spec-row">
+        <h3>Ride effects from your sequencer</h3>
+        <div><p>Give a part reverb or chorus sends whose level follows a MIDI controller, such as CC&nbsp;91 and CC&nbsp;93. Route a send into a built-in effect chain, or out to a DAW track and use your own plugins.</p></div>
+      </div>
+      <div class="spec-row">
+        <h3>Switch sounds with program changes</h3>
+        <div><p>MIDI instrument maps turn bank and program changes into instrument changes, with a volume per entry. Each sound can load on demand, stay loaded after first use, or load straight away for instant switching.</p></div>
+      </div>
+      <div class="spec-row">
+        <h3>Find instruments in a big collection</h3>
+        <div><p>Scan folders into a library in the background, organise it into your own folders without moving any files, and search by name, product, artist, keywords, size or whether it's a drum kit. Keep the sounds you use most in favourites.</p></div>
+      </div>
+      <div class="spec-row">
+        <h3>Come back to exactly where you left off</h3>
+        <div><p>In a DAW, the whole setup saves with your project. The standalone app saves session files, and can import and export LSCP scripts.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="specs" class="wrap">
+    <h2>Specs.</h2>
+    <p class="intro">Targets for version 1. Anything not yet built is marked planned.</p>
+    <table class="tech">
+      <tr><th scope="row">Formats</th><td>VST3 plugin (64-bit) and standalone app (.exe)</td></tr>
+      <tr><th scope="row">System</th><td>Windows 10 and 11, 64-bit</td></tr>
+      <tr><th scope="row">Instrument formats</th><td>SFZ and SoundFont 2 (planned). GigaStudio .gig planned, once a clean documentation source is confirmed.</td></tr>
+      <tr><th scope="row">Parts</th><td>16 per instance (planned)</td></tr>
+      <tr><th scope="row">Outputs</th><td>Main stereo plus 7 optional stereo outputs (built)</td></tr>
+      <tr><th scope="row">Audio in the standalone app</th><td>WASAPI and DirectSound; ASIO planned</td></tr>
+      <tr><th scope="row">Playback</th><td>RAM and disk streaming, adjustable voice and stream limits (planned)</td></tr>
+    </table>
+  </section>
+
+  <section id="roadmap" class="wrap">
+    <h2>Roadmap.</h2>
+    <p class="intro">Built in ten phases. Each one ends with tests, plugin validation and a written report before the next begins.</p>
+    <ol class="roadmap">
+      <li class="done"><span class="n">00</span><h3>Project and CI</h3><p><b>Done, December 2026.</b> Builds on Windows and passes pluginval and Steinberg's VST3 validator.</p></li>
+      <li><span class="n">01</span><h3>Engine core</h3><p>Voices, playback from RAM, voice limit. Next.</p></li>
+      <li><span class="n">02</span><h3>Instrument formats</h3><p>SFZ, then SoundFont 2, then GigaStudio.</p></li>
+      <li><span class="n">03</span><h3>Disk streaming</h3><p>Libraries larger than RAM.</p></li>
+      <li><span class="n">04</span><h3>Parts and routing</h3><p>16 parts, MIDI channels, outputs, mute and solo.</p></li>
+      <li><span class="n">05</span><h3>Effects</h3><p>MIDI-controlled sends and effect chains.</p></li>
+      <li><span class="n">06</span><h3>Maps and library</h3><p>Program changes, library, favourites.</p></li>
+      <li><span class="n">07</span><h3>Sessions</h3><p>Full recall, LSCP scripts.</p></li>
+      <li><span class="n">08</span><h3>Interface</h3><p>The screens above, built for real.</p></li>
+      <li><span class="n">09</span><h3>Release</h3><p>Installer, DAW testing, manual.</p></li>
+    </ol>
+
+    <div class="build">
+      <figure>
+        <img src="images/build-phase-00.png" width="908" height="594" loading="lazy" alt="The current build of Linus Sampler: a dark window showing the product name and version 0.0.1.">
+      </figure>
+      <div>
+        <h3 style="font-stretch:115%;font-size:1.35rem;margin:0 0 10px">What runs today</h3>
+        <p style="margin:0;max-width:var(--measure);color:var(--ink-soft)">Version 0.0.1 is a working shell: it loads as a VST3 instrument and as a standalone app, outputs silence, and passes every plugin validation check.
+          It's the foundation the engine is built on, phase by phase.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap">
+  <p>Linus Sampler is an independent project. Its feature set is inspired by the open-source LinuxSampler; it is written from scratch and is not affiliated with or endorsed by the LinuxSampler project.</p>
+  <p>VST is a trademark of Steinberg Media Technologies GmbH. Fonts: Archivo and DSEG, under the SIL Open Font License.</p>
+</footer>
+
+<script>
+  // The LCD cycles a few readouts, like a hardware display. Skipped when reduced motion is requested.
+  (function () {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var a = document.getElementById('lcd1'), b = document.getElementById('lcd2');
+    var screens = [
+      ['LINUS SAMPLER', '16 PARTS  VST3 + STANDALONE  WINDOWS'],
+      ['VOICES 037 128', 'DISK STREAMS 022 OF 200'],
+      ['SFZ  SF2  GIG', 'STREAMED FROM DISK'],
+      ['FX SEND CC 91', 'REVERB LEVEL 0.58']
+    ];
+    var i = 0;
+    setInterval(function () { i = (i + 1) % screens.length; a.textContent = screens[i][0]; b.textContent = screens[i][1]; }, 3200);
+  })();
+</script>
+</body>
+</html>

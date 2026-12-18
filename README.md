@@ -9,6 +9,7 @@ based on an analysis of LinuxSampler's documented features.
 |---|---|
 | [`features.md`](features.md) | Feature analysis of LinuxSampler (what each feature does, how it works, how the user uses it, sources, LSCP commands, rebuild priority), plus feature matrix and open questions |
 | [`development-prompt.md`](development-prompt.md) | Self-contained prompt for a coding agent: constraints, architecture, and 10 phases (0–9) with tasks and acceptance criteria |
+| [`website/`](website) | Marketing page (`website/index.html`) with GUI and menu concept images; regenerate the images from `design/ui-concepts.html` with `design/render_concepts.py` |
 | [`phase-reports/`](phase-reports) | One report template per phase (`phase-00-report.md` … `phase-09-report.md`), filled in by the agent at the end of each phase |
 
 ## Sources analysed
