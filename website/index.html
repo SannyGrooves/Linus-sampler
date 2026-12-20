@@ -213,41 +213,41 @@ footer p { max-width: 80ch; margin: 0 0 10px; }
     <h2>Every part on one rack.</h2>
     <p class="intro">Each sampler channel sits in its own rack unit: instrument, MIDI channel, output, volume, mute, solo and effect sends,
       with a library browser on the left and a keyboard that shows which keys are sampled and which are keyswitches.</p>
-    <p class="concept-flag">These screens are design concepts for the planned interface, not screenshots of a released app.</p>
+    <p class="concept-flag">Screenshots of version 0.9.0, taken from the running app.</p>
 
     <figure class="shot">
-      <a href="images/gui-main-window.png" aria-label="Open the main window concept at full size"><img src="images/gui-main-window.png" width="2400" height="1500" alt="Concept of the Linus Sampler main window: a header with voice, disk-stream and CPU readouts; a library browser on the left; eight channel rack units with instrument names, MIDI channels, outputs, volume, mute, solo and send knobs; and a keyboard at the bottom with keyswitch keys in teal."></a>
-      <figcaption><b>Main window.</b> Eight of sixteen parts loaded, channel 02 expanded to show its MIDI input, instrument map and where its reverb and chorus sends go.
-        The readout at the top counts voices and disk streams against their limits, so you can see how hard the sampler is working.</figcaption>
+      <a href="images/app-main-window.png" aria-label="Open the main window screenshot at full size"><img src="images/app-main-window.png" width="1288" height="854" alt="The Linus Sampler main window: voice, disk-stream and CPU readouts at the top; the library browser on the left with seven demo instruments; five channel rack units, from Linus Demo Keys to Demo Bell, each with MIDI channel, output, volume, mute, solo, reverb and chorus knobs and a level meter; and a keyboard at the bottom with one key playing."></a>
+      <figcaption><b>Main window.</b> Five parts loaded and a note playing. The readout at the top counts voices and disk streams against their limits,
+        and each part has its own level meter.</figcaption>
     </figure>
 
     <div class="shots">
       <figure class="shot">
-        <img src="images/menu-file.png" width="1140" height="840" loading="lazy" alt="Concept of the File menu: new, open, open recent, save, save as, import and export LSCP script, export MIDI instrument maps, audio and MIDI settings, quit.">
+        <img src="images/app-menu-file.png" width="1288" height="854" loading="lazy" alt="The File menu: new session, open session, save session, save session as, import LSCP script, export LSCP script, export MIDI instrument maps, audio and MIDI settings, settings, quit.">
         <figcaption><b>File menu.</b> Sessions save every part, route and send. LSCP scripts bring setups over from LinuxSampler-style tools.</figcaption>
       </figure>
       <figure class="shot">
-        <img src="images/menu-library-context.png" width="1140" height="840" loading="lazy" alt="Concept of the library browser with a right-click menu open on Solo Cello Legato, showing Load into channel with a submenu listing channels 01 to 05.">
-        <figcaption><b>Library menu.</b> Right-click any instrument to load it into a channel, add it to a MIDI map or keep it in your favourites.</figcaption>
+        <img src="images/app-menu-library-context.png" width="1288" height="854" loading="lazy" alt="The library browser with a right-click menu open on Linus Demo Pad, showing Load into channel with a submenu listing channels 01 to 05 and New channel.">
+        <figcaption><b>Library menu.</b> Right-click any instrument to load it into a channel, add it to a MIDI map or keep it in your favourites. Or drag it onto a channel.</figcaption>
       </figure>
-      <figure class="shot side">
-        <img src="images/gui-load-instrument.png" width="1350" height="930" loading="lazy" alt="Concept of the Load instrument dialog for channel 05: from file, library or favourites; a file path; a menu to pick the instrument inside the file; format, product, key range and size details; and a loading bar at 64 percent.">
+      <figure class="shot">
+        <img src="images/app-load-dialog.png" width="1288" height="854" loading="lazy" alt="The Load instrument dialog for channel 01: from file, library or favourites; the file path; a menu to pick the instrument inside the file; format, name, key range, keyswitches and file size.">
         <figcaption><b>Loading an instrument.</b> Pick which instrument inside a file you want and see its key range first. Loading runs in the background while the other parts keep playing.</figcaption>
       </figure>
-      <figure class="shot wide">
-        <img src="images/gui-effects.png" width="1650" height="660" loading="lazy" alt="Concept of the effects window: three sends on channel 02 controlled by MIDI CC 91, 93 and 12, and two send effect chains, a hall reverb with low-cut EQ and a tape delay into chorus into compressor.">
+      <figure class="shot">
+        <img src="images/app-effects-dialog.png" width="1288" height="854" loading="lazy" alt="The Effects window: a reverb send on channel 01 controlled by MIDI CC 91 at level 0.30, feeding chain 1, which runs a Reverb with size, damping, width, wet and dry knobs into a Delay with time, feedback, mix and tone knobs.">
         <figcaption><b>Effects.</b> Each send follows a MIDI controller, so your sequencer can ride the reverb. Send it to a built-in effect chain or out to your DAW's own effects.</figcaption>
       </figure>
       <figure class="shot wide">
-        <img src="images/gui-midi-maps.png" width="1650" height="615" loading="lazy" alt="Concept of the MIDI instrument map editor: a table of bank and program numbers mapped to instruments, with load mode and volume per entry.">
-        <figcaption><b>MIDI instrument maps.</b> Map bank and program changes to instruments, so a keyboard or a General MIDI file can switch sounds on its own.
-          Choose per sound whether it stays in memory or loads when it's first needed.</figcaption>
+        <img src="images/app-maps-and-console.png" width="1288" height="854" loading="lazy" alt="The Maps tab listing a map called Live set with four entries, Keys, Pad, Bell and Strings, each with program number, load mode and volume; below the rack, the console shows LSCP commands and the reply to GET MIDI_INSTRUMENT INFO.">
+        <figcaption><b>MIDI instrument maps and the console.</b> This map was built by typing LSCP commands into the console. Each sound loads when it's first needed,
+          stays loaded after first use, or loads straight away for instant switching.</figcaption>
       </figure>
     </div>
   </section>
 
   <section id="features" class="wrap">
-    <h2>What it's being built to do.</h2>
+    <h2>What it does.</h2>
     <p class="intro">The feature set follows LinuxSampler's design, rebuilt from scratch as a modern Windows plugin.</p>
     <div class="spec">
       <div class="spec-row">
@@ -280,42 +280,44 @@ footer p { max-width: 80ch; margin: 0 0 10px; }
 
   <section id="specs" class="wrap">
     <h2>Specs.</h2>
-    <p class="intro">Targets for version 1. Anything not yet built is marked planned.</p>
+    <p class="intro">Version 0.9.0. Anything not yet built is marked planned.</p>
     <table class="tech">
       <tr><th scope="row">Formats</th><td>VST3 plugin (64-bit) and standalone app (.exe)</td></tr>
       <tr><th scope="row">System</th><td>Windows 10 and 11, 64-bit</td></tr>
-      <tr><th scope="row">Instrument formats</th><td>SFZ and SoundFont 2 (planned). GigaStudio .gig planned, once a clean documentation source is confirmed.</td></tr>
-      <tr><th scope="row">Parts</th><td>16 per instance (planned)</td></tr>
-      <tr><th scope="row">Outputs</th><td>Main stereo plus 7 optional stereo outputs (built)</td></tr>
+      <tr><th scope="row">Instrument formats</th><td>SFZ and SoundFont 2. GigaStudio .gig planned, once a clean documentation source is confirmed.</td></tr>
+      <tr><th scope="row">Parts</th><td>16 per instance, up to 256 voices</td></tr>
+      <tr><th scope="row">Outputs</th><td>Main stereo plus 7 optional stereo outputs</td></tr>
       <tr><th scope="row">Audio in the standalone app</th><td>WASAPI and DirectSound; ASIO planned</td></tr>
-      <tr><th scope="row">Playback</th><td>RAM and disk streaming, adjustable voice and stream limits (planned)</td></tr>
+      <tr><th scope="row">Playback</th><td>RAM and disk streaming, adjustable voice and stream limits</td></tr>
+      <tr><th scope="row">Effects</th><td>Reverb, delay, chorus, compressor and EQ in 4 send chains</td></tr>
+      <tr><th scope="row">Control</th><td>LSCP 1.7 subset: scripts, console, optional local server</tr>
     </table>
   </section>
 
   <section id="roadmap" class="wrap">
     <h2>Roadmap.</h2>
-    <p class="intro">Built in ten phases. Each one ends with tests, plugin validation and a written report before the next begins.</p>
+    <p class="intro">Built in ten phases, each with tests, plugin validation and a written report. Phases 0 to 8 are done.</p>
     <ol class="roadmap">
       <li class="done"><span class="n">00</span><h3>Project and CI</h3><p><b>Done, December 2026.</b> Builds on Windows and passes pluginval and Steinberg's VST3 validator.</p></li>
-      <li><span class="n">01</span><h3>Engine core</h3><p>Voices, playback from RAM, voice limit. Next.</p></li>
-      <li><span class="n">02</span><h3>Instrument formats</h3><p>SFZ, then SoundFont 2, then GigaStudio.</p></li>
-      <li><span class="n">03</span><h3>Disk streaming</h3><p>Libraries larger than RAM.</p></li>
-      <li><span class="n">04</span><h3>Parts and routing</h3><p>16 parts, MIDI channels, outputs, mute and solo.</p></li>
-      <li><span class="n">05</span><h3>Effects</h3><p>MIDI-controlled sends and effect chains.</p></li>
-      <li><span class="n">06</span><h3>Maps and library</h3><p>Program changes, library, favourites.</p></li>
-      <li><span class="n">07</span><h3>Sessions</h3><p>Full recall, LSCP scripts.</p></li>
-      <li><span class="n">08</span><h3>Interface</h3><p>The screens above, built for real.</p></li>
-      <li><span class="n">09</span><h3>Release</h3><p>Installer, DAW testing, manual.</p></li>
+      <li class="done"><span class="n">01</span><h3>Engine core</h3><p>Voices, playback from RAM, voice limit.</p></li>
+      <li class="done"><span class="n">02</span><h3>Instrument formats</h3><p>SFZ and SoundFont 2. GigaStudio waits for a clean source.</p></li>
+      <li class="done"><span class="n">03</span><h3>Disk streaming</h3><p>Libraries larger than RAM.</p></li>
+      <li class="done"><span class="n">04</span><h3>Parts and routing</h3><p>16 parts, MIDI channels, outputs, mute and solo.</p></li>
+      <li class="done"><span class="n">05</span><h3>Effects</h3><p>MIDI-controlled sends and effect chains.</p></li>
+      <li class="done"><span class="n">06</span><h3>Maps and library</h3><p>Program changes, library, favourites.</p></li>
+      <li class="done"><span class="n">07</span><h3>Sessions</h3><p>Full recall, LSCP scripts.</p></li>
+      <li class="done"><span class="n">08</span><h3>Interface</h3><p>The screens above, built for real.</p></li>
+      <li><span class="n">09</span><h3>Release</h3><p>Installer and DAW testing come next. The manual is written.</p></li>
     </ol>
 
     <div class="build">
       <figure>
-        <img src="images/build-phase-00.png" width="908" height="594" loading="lazy" alt="The current build of Linus Sampler: a dark window showing the product name and version 0.0.1.">
+        <img src="images/app-main-window.png" width="1288" height="854" loading="lazy" alt="The current build of Linus Sampler with five parts loaded.">
       </figure>
       <div>
         <h3 style="font-stretch:115%;font-size:1.35rem;margin:0 0 10px">What runs today</h3>
-        <p style="margin:0;max-width:var(--measure);color:var(--ink-soft)">Version 0.0.1 is a working shell: it loads as a VST3 instrument and as a standalone app, outputs silence, and passes every plugin validation check.
-          It's the foundation the engine is built on, phase by phase.</p>
+        <p style="margin:0;max-width:var(--measure);color:var(--ink-soft)">Version 0.9.0 plays SFZ and SoundFont 2 instruments in 16 parts, streams long samples from disk, and has send effects,
+          MIDI instrument maps, an instrument library and LSCP scripting. It passes pluginval at its strictest level. Next come the installer and testing in DAWs on Windows.</p>
       </div>
     </div>
   </section>
@@ -334,7 +336,7 @@ footer p { max-width: 80ch; margin: 0 0 10px; }
     var screens = [
       ['LINUS SAMPLER', '16 PARTS  VST3 + STANDALONE  WINDOWS'],
       ['VOICES 037 128', 'DISK STREAMS 022 OF 200'],
-      ['SFZ  SF2  GIG', 'STREAMED FROM DISK'],
+      ['SFZ  SF2', 'STREAMED FROM DISK'],
       ['FX SEND CC 91', 'REVERB LEVEL 0.58']
     ];
     var i = 0;
