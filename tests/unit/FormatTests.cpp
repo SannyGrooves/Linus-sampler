@@ -157,7 +157,10 @@ TEST_CASE ("Demo content loads and plays", "[formats][demo]")
         auto out = renderOffline (s, notes ({ { 0.0, 0.6, key, 110 } }), 48000.0, 256, 0.3);
         CHECK (out.getMagnitude (0, 0, out.getNumSamples()) > 0.05f);
     }
-    std::printf ("Demo content: file opens retried %d time(s)\n", SamplePool::instance().openRetries.load());
+    // Every sample the SFZ files name must exist under exactly that name (Windows once wrote garbled names).
+    juce::StringArray expected;
+    for (int root = 36; root <= 96; root += 6) expected.addArray ({ "keys_" + juce::String (root) + "_soft.wav", "keys_" + juce::String (root) + "_hard.wav" });
+    for (auto& name : expected) CHECK (dir.getChildFile ("samples").getChildFile (name).existsAsFile());
 }
 
 TEST_CASE ("Corrupt and unsupported files fail cleanly", "[formats][F-13]")

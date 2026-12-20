@@ -41,13 +41,6 @@ jobs:
       - name: Unit tests
         run: ctest --test-dir build -C ${{ matrix.config }} --output-on-failure
 
-      - name: Demo content diagnostics
-        if: always()
-        shell: pwsh
-        run: |
-          $exe = Get-ChildItem -Recurse -Filter LinusTests.exe build/tests | Select-Object -First 1
-          & $exe.FullName "[demo]"
-
       - name: Download pluginval
         shell: pwsh
         run: |

@@ -276,7 +276,8 @@ juce::File install (const juce::File& folder, bool overwrite)
     {
         for (int layer = 0; layer < 2; ++layer)
         {
-            const auto name = juce::String::formatted ("keys_%d_%s.wav", root, layer == 0 ? "soft" : "hard");
+            // No %s with String::formatted: on Windows it uses wide printf, where %s expects a wide string.
+            const auto name = "keys_" + juce::String (root) + (layer == 0 ? "_soft.wav" : "_hard.wav");
             if (overwrite || ! samples.getChildFile (name).existsAsFile())
                 writeWav (samples.getChildFile (name), keysTone (root, layer == 0), kRate);
             keys << "<region> sample=" << name << " pitch_keycenter=" << root << " lokey=" << (root == 36 ? 0 : root - 2)

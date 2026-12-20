@@ -18,16 +18,7 @@ SamplePool::SamplePool()
 
 SampleDataPtr SamplePool::getOrLoadFile (const juce::File& file, const Options& options, juce::String& error)
 {
-    // On Windows another process (for example real-time antivirus scanning a file that was just written) can hold a
-    // file briefly, so opening is retried a few times before giving up. This runs on loader threads, never on the audio thread.
-    std::unique_ptr<juce::AudioFormatReader> reader;
-    for (int attempt = 0;; ++attempt)
-    {
-        reader.reset (formatManager.createReaderFor (file));
-        if (reader != nullptr || attempt >= 6 || ! file.existsAsFile()) break;
-        openRetries.fetch_add (1);
-        juce::Thread::sleep (15 << attempt);   // 15, 30, ... 480 ms: about 1 s in total
-    }
+    std::unique_ptr<juce::AudioFormatReader> reader (formatManager.createReaderFor (file));
     if (reader == nullptr)
     {
         juce::String why;
