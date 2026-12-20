@@ -4,7 +4,7 @@
 |---|---|
 | Status | ☐ Not started · ☐ In progress · ☑ Done |
 | Date completed | 2026-12-20 |
-| Git tag / commit | `phase-02` (tag to be created by the owner) / `edeb82b` |
+| Git tag / commit | `phase-02` (tag to be created by the owner) / `71707b8` |
 | Agent / author | Claude (Anthropic) for SannyGrooves |
 | Time spent | Phases 1–8 were built in one continuous session at the owner's request ("write complete app") |
 
@@ -21,11 +21,11 @@ for review between them, and no per-phase tags were pushed (the git proxy reject
 
 | Task | Files / modules | Commits | Notes |
 | --- | --- | --- | --- |
-| SFZ parser: headers, #define/#include, inheritance, opcode subset | src/formats/SfzLoader.cpp | edeb82b | D-009 |
-| SF2 2.04 RIFF parser written from the spec | src/formats/Sf2Loader.cpp | edeb82b | D-009 |
-| GIG loader stub with clear error | src/formats/FormatRegistry.cpp | edeb82b | D-011 |
-| Background loading on a thread pool, completion queue, progress | src/control/Sampler.cpp | edeb82b |  |
-| Generated demo content (4 SFZ + 1 SF2) | src/content/DemoContent.* | edeb82b | no third-party samples |
+| SFZ parser: headers, #define/#include, inheritance, opcode subset | src/formats/SfzLoader.cpp | 71707b8 | D-009 |
+| SF2 2.04 RIFF parser written from the spec | src/formats/Sf2Loader.cpp | 71707b8 | D-009 |
+| GIG loader stub with clear error | src/formats/FormatRegistry.cpp | 71707b8 | D-011 |
+| Background loading on a thread pool, completion queue, progress | src/control/Sampler.cpp | 71707b8 |  |
+| Generated demo content (4 SFZ + 1 SF2) | src/content/DemoContent.* | 71707b8 | no third-party samples |
 
 ## 3. Features implemented
 
@@ -52,18 +52,18 @@ for review between them, and no per-phase tags were pushed (the git proxy reject
 | Check | Result | Details |
 | --- | --- | --- |
 | Build Debug / Release | ✅ | Linux Release locally; Windows Debug + Release in CI |
-| Unit tests (passed / total) | ✅ 47 / 47 | 766 assertions (`LinusTests`, run under xvfb) |
+| Unit tests (passed / total) | ✅ 47 / 47 | Windows Release + Debug and Linux in CI; 788 assertions locally |
 | Integration tests | ✅ | see criteria table |
 | Golden render tests | ✅ | `Golden render of the demo phrase matches the reference` |
 | Allocation guard (audio-thread allocations) | ✅ 0 | `The audio thread never allocates (playing, stealing, loading, CC, program change)` |
-| pluginval (strictness 10) | ✅ SUCCESS | local Linux run; Windows in CI |
-| VST3 validator | see CI | runs in the Windows CI job |
+| pluginval (strictness 10) | ✅ SUCCESS | Windows Release + Debug in CI, and Linux locally |
+| VST3 validator | ✅ 47 passed, 0 failed | Windows Release + Debug in CI |
 | DAW smoke test (which DAW) | ⏳ owner | needs a Windows machine with a DAW |
-| CI run (link) | [Actions → build](https://github.com/SannyGrooves/Linus-sampler/actions/workflows/build.yml) on `main` | GitHub Actions `build` workflow |
+| CI run (link) | ✅ [run 50688841946](https://github.com/SannyGrooves/Linus-sampler/actions/runs/50688841946) | GitHub Actions `build` workflow |
 
 ```text
 $ xvfb-run -a ./build/tests/LinusTests
-All tests passed (766 assertions in 47 test cases)
+All tests passed (788 assertions in 47 test cases)
 $ pluginval --strictness-level 10 --validate-in-process --validate "Linus Sampler.vst3"
 ...
 SUCCESS
@@ -103,6 +103,7 @@ GIG is deferred (allowed by the plan's gate). SF2 modulators are parsed but not 
 
 | ID | Description | Severity | Planned fix (phase) |
 | --- | --- | --- | --- |
+| P2-0 | Fixed: on Windows, demo sample names were garbled by `String::formatted` with `%s` (wide printf); found by Windows CI, fixed in 71707b8, now covered by the demo-content test | — | done |
 | P2-1 | SF2 modulators ignored | Medium | after 1.0 |
 | P2-2 | SFZ opcodes outside the subset are skipped with a warning | Low | ongoing |
 

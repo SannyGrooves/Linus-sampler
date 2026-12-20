@@ -4,7 +4,7 @@
 |---|---|
 | Status | ☐ Not started · ☐ In progress · ☑ Done |
 | Date completed | 2026-12-20 |
-| Git tag / commit | `phase-05` (tag to be created by the owner) / `edeb82b` |
+| Git tag / commit | `phase-05` (tag to be created by the owner) / `71707b8` |
 | Agent / author | Claude (Anthropic) for SannyGrooves |
 | Time spent | Phases 1–8 were built in one continuous session at the owner's request ("write complete app") |
 
@@ -21,10 +21,10 @@ for review between them, and no per-phase tags were pushed (the git proxy reject
 
 | Task | Files / modules | Commits | Notes |
 | --- | --- | --- | --- |
-| Up to 4 FX sends per channel, post-fader, CC-controlled with ramps | Engine, Sampler | edeb82b | D-012 |
-| 4 chains × 4 slots; Reverb, Delay, Chorus, Compressor, EQ | src/fx/Effects.* | edeb82b | D-013 |
-| Deferred effect deletion (graveyard) | Sampler | edeb82b | use-after-free protection |
-| Effects window UI | src/ui/Dialogs.cpp | edeb82b | screenshot `effects-dialog.png` |
+| Up to 4 FX sends per channel, post-fader, CC-controlled with ramps | Engine, Sampler | 71707b8 | D-012 |
+| 4 chains × 4 slots; Reverb, Delay, Chorus, Compressor, EQ | src/fx/Effects.* | 71707b8 | D-013 |
+| Deferred effect deletion (graveyard) | Sampler | 71707b8 | use-after-free protection |
+| Effects window UI | src/ui/Dialogs.cpp | 71707b8 | screenshot `effects-dialog.png` |
 
 ## 3. Features implemented
 
@@ -48,18 +48,18 @@ for review between them, and no per-phase tags were pushed (the git proxy reject
 | Check | Result | Details |
 | --- | --- | --- |
 | Build Debug / Release | ✅ | Linux Release locally; Windows Debug + Release in CI |
-| Unit tests (passed / total) | ✅ 47 / 47 | 766 assertions (`LinusTests`, run under xvfb) |
+| Unit tests (passed / total) | ✅ 47 / 47 | Windows Release + Debug and Linux in CI; 788 assertions locally |
 | Integration tests | ✅ | see criteria table |
 | Golden render tests | ✅ | `Golden render of the demo phrase matches the reference` |
 | Allocation guard (audio-thread allocations) | ✅ 0 | `The audio thread never allocates (playing, stealing, loading, CC, program change)` |
-| pluginval (strictness 10) | ✅ SUCCESS | local Linux run; Windows in CI |
-| VST3 validator | see CI | runs in the Windows CI job |
+| pluginval (strictness 10) | ✅ SUCCESS | Windows Release + Debug in CI, and Linux locally |
+| VST3 validator | ✅ 47 passed, 0 failed | Windows Release + Debug in CI |
 | DAW smoke test (which DAW) | ⏳ owner | needs a Windows machine with a DAW |
-| CI run (link) | [Actions → build](https://github.com/SannyGrooves/Linus-sampler/actions/workflows/build.yml) on `main` | GitHub Actions `build` workflow |
+| CI run (link) | ✅ [run 50688841946](https://github.com/SannyGrooves/Linus-sampler/actions/runs/50688841946) | GitHub Actions `build` workflow |
 
 ```text
 $ xvfb-run -a ./build/tests/LinusTests
-All tests passed (766 assertions in 47 test cases)
+All tests passed (788 assertions in 47 test cases)
 $ pluginval --strictness-level 10 --validate-in-process --validate "Linus Sampler.vst3"
 ...
 SUCCESS

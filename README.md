@@ -49,7 +49,7 @@
 | 📚 **Instrument library** | Scans folders in the background. Search with regular expressions (a space means OR, `+` means AND). Includes favourite lists, finding lost files and relinking moved ones. |
 | 📜 **LSCP 1.7 subset** | Import and export LSCP scripts, run commands in the built-in console, or turn on an optional server for local LSCP clients (localhost only, off by default). |
 | 🖱️ **Drag and drop** | Drop instruments from the browser or Windows Explorer onto a channel, or onto the empty slot to create a new channel. |
-| 🧪 **Tested** | 47 automated test cases (766 assertions), including a golden audio render and editor smoke tests. pluginval passes at strictness 10, and so does Steinberg's VST3 validator. |
+| 🧪 **Tested** | 47 automated test cases (788 assertions), including a golden audio render and editor smoke tests. pluginval passes at strictness 10, and so does Steinberg's VST3 validator. |
 
 The full feature analysis, with how each feature works and how you use it, is in [features.md](features.md).
 
