@@ -33,6 +33,7 @@ jobs:
           cmake -S . -B build -A x64
           -DFETCHCONTENT_BASE_DIR="${{ github.workspace }}/.fc-cache"
           -DBUILD_TESTS=ON
+          -DENABLE_LSCP_SERVER=ON
 
       - name: Build
         run: cmake --build build --config ${{ matrix.config }} --parallel
@@ -115,7 +116,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build libasound2-dev libxrandr-dev libxinerama-dev libxcursor-dev \
+          sudo apt-get install -y ninja-build libasound2-dev libjack-jackd2-dev libxrandr-dev libxinerama-dev libxcursor-dev \
             libgl1-mesa-dev libfreetype-dev libfontconfig1-dev xvfb
 
       - name: Cache FetchContent sources
@@ -125,13 +126,13 @@ jobs:
           key: fc-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', 'tests/CMakeLists.txt') }}
 
       - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DFETCHCONTENT_BASE_DIR="${{ github.workspace }}/.fc-cache"
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DENABLE_LSCP_SERVER=ON -DFETCHCONTENT_BASE_DIR="${{ github.workspace }}/.fc-cache"
 
       - name: Build
         run: cmake --build build --parallel
 
       - name: Unit tests
-        run: ctest --test-dir build --output-on-failure
+        run: xvfb-run -a ctest --test-dir build --output-on-failure
 
       - name: pluginval (strictness 10)
         run: |

@@ -17,7 +17,8 @@ endif()
 # ---------------------------------------------------------------------------
 set(PRODUCT_NAME "Linus Sampler" CACHE STRING "Product name shown to users")
 option(BUILD_TESTS "Build unit/integration tests" ON)
-option(ENABLE_LSCP_SERVER "Build the optional LSCP-compatible TCP server (F-27)" OFF)
+option(LINUS_LTO "Link-time optimisation for release builds (slower builds, smaller binaries)" OFF)
+option(ENABLE_LSCP_SERVER "Build in the optional LSCP network server (F-27); it is still off at run time until the user enables it" OFF)
 set(ASIO_SDK_DIR "" CACHE PATH "Path to the Steinberg ASIO SDK (enables ASIO in the standalone app)")
 set(LINUS_NUM_AUX_STEREO 7 CACHE STRING "Number of auxiliary stereo output buses")
 
@@ -55,9 +56,16 @@ juce_add_plugin(LinusSampler
     VST3_CATEGORIES         Instrument Sampler
     COPY_PLUGIN_AFTER_BUILD FALSE)
 
-target_sources(LinusSampler PRIVATE
-    src/plugin/PluginProcessor.cpp
-    src/plugin/PluginEditor.cpp)
+file(GLOB_RECURSE LINUS_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/*.h)
+target_sources(LinusSampler PRIVATE ${LINUS_SOURCES})
+
+# Fonts used by the editor (Archivo + DSEG14, SIL Open Font License)
+juce_add_binary_data(LinusAssets SOURCES
+    assets/fonts/Archivo-Regular.ttf
+    assets/fonts/Archivo-SemiBold.ttf
+    assets/fonts/Archivo-ExtraBoldExpanded.ttf
+    assets/fonts/DSEG14Classic-Regular.ttf)
+set_target_properties(LinusAssets PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 target_include_directories(LinusSampler PUBLIC src)
 
@@ -79,17 +87,41 @@ target_compile_definitions(LinusSampler
         JUCE_VST3_CAN_REPLACE_VST2=0
         JUCE_DISPLAY_SPLASH_SCREEN=0
         JUCE_ASIO=${LINUS_ASIO}
-        LINUS_NUM_AUX_STEREO=${LINUS_NUM_AUX_STEREO}
-        LINUS_ENABLE_LSCP_SERVER=$<BOOL:${ENABLE_LSCP_SERVER}>)
+        LINUS_NUM_AUX_STEREO=${LINUS_NUM_AUX_STEREO})
+
+# Build options that only a few files need live in a generated header, so changing them doesn't rebuild JUCE.
+if(ENABLE_LSCP_SERVER)
+    set(LINUS_ENABLE_LSCP_SERVER_VALUE 1)
+else()
+    set(LINUS_ENABLE_LSCP_SERVER_VALUE 0)
+endif()
+configure_file(cmake/LinusConfig.h.in "${CMAKE_CURRENT_BINARY_DIR}/generated/LinusConfig.h" @ONLY)
+target_include_directories(LinusSampler PUBLIC "${CMAKE_CURRENT_BINARY_DIR}/generated")
+
+# Linux builds can also talk to JACK (libjack is loaded at run time, so there is no build dependency).
+if(UNIX AND NOT APPLE)
+    target_compile_definitions(LinusSampler PUBLIC JUCE_JACK=1)
+endif()
 
 target_link_libraries(LinusSampler
     PRIVATE
+        LinusAssets
+    PUBLIC
         juce::juce_audio_utils
         juce::juce_dsp
     PUBLIC
         juce::juce_recommended_config_flags
-        juce::juce_recommended_lto_flags
         linus_warnings)
+if (LINUS_LTO)
+    target_link_libraries(LinusSampler PUBLIC juce::juce_recommended_lto_flags)
+endif()
+
+# ---------------------------------------------------------------------------
+# Offline renderer (instrument + MIDI file -> WAV), used for golden tests and benchmarks
+# ---------------------------------------------------------------------------
+juce_add_console_app(LinusRender PRODUCT_NAME "linus-render")
+target_sources(LinusRender PRIVATE tools/render-cli/main.cpp)
+target_link_libraries(LinusRender PRIVATE LinusSampler juce::juce_recommended_config_flags linus_warnings)
 
 # ---------------------------------------------------------------------------
 # Tests

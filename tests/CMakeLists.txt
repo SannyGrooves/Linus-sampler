@@ -7,9 +7,16 @@ FetchContent_MakeAvailable(Catch2)
 add_executable(LinusTests
     support/AllocGuard.cpp
     unit/AllocGuardTests.cpp
-    unit/ProcessorTests.cpp)
+    unit/ProcessorTests.cpp
+    unit/EngineTests.cpp
+    unit/FormatTests.cpp
+    unit/ControlTests.cpp
+    unit/LibraryTests.cpp
+    unit/GoldenTests.cpp
+    unit/UiTests.cpp)
 
 target_include_directories(LinusTests PRIVATE . ${CMAKE_SOURCE_DIR}/src)
+target_compile_definitions(LinusTests PRIVATE LINUS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 
 # Link the plugin's shared-code target so tests exercise the real processor.
 target_link_libraries(LinusTests PRIVATE

@@ -46,3 +46,84 @@ Format: context → decision → consequences. Phase reports link to these entri
   because optimisers may elide new/delete expression pairs.
 - **Consequences:** only catches C++ heap use (not `malloc` from C libraries or OS calls); good enough as a gate,
   complemented by code review of the audio path.
+
+## D-007 Product name "Linus Sampler" and original artwork (Phases 0–8)
+
+- **Context:** the clean-room rule forbids reusing LinuxSampler, QSampler, JSampler or gigedit names and artwork.
+- **Decision:** the product is called Linus Sampler (plugin code `Lnsm`, manufacturer `Sgrv`). The UI uses an original
+  "rack" design with Archivo (UI text) and DSEG14 (LCD readouts), both under the SIL Open Font Licence and embedded
+  in the binary.
+- **Consequences:** no third-party artwork ships with the product; the fonts' licence texts ship in `assets/fonts/`.
+
+## D-008 Voice stealing order (Phase 1)
+
+- **Decision:** when the voice limit is reached, steal (1) the oldest voice already in release, then (2) the oldest
+  voice on the same channel, then (3) the oldest voice overall. A stolen voice fades out over 5 ms.
+- **Consequences:** the newest notes always sound; there are no clicks. The 320-slot pool is larger than the maximum limit
+  of 256, so fading voices never block new ones.
+
+## D-009 Opcode and generator subsets (Phase 2)
+
+- **Decision:** SFZ supports the opcodes listed in `docs/USER_MANUAL.md` (§ Formats). Unknown opcodes are skipped and reported
+  once per file as warnings. SF2 supports the 2.04 generators for ranges, tuning, volume envelope, attenuation, pan,
+  filter cut-off/Q, sample offsets, loop modes, exclusive class and root key; modulators are ignored.
+- **Consequences:** most SFZ and SF2 libraries load and play; advanced modulation (LFOs, mod envelopes, CC curves) is
+  future work, tracked in the Phase 2 report.
+
+## D-010 Preload size and streaming threshold (Phase 3)
+
+- **Decision:** samples up to 262 144 frames load fully into RAM. Longer samples keep a 32 768-frame RAM head and stream
+  the rest from disk through a dedicated thread, using a 16 384-frame ring buffer per voice. Looped samples and all SF2
+  samples stay in RAM.
+- **Consequences:** fast note-on with a bounded memory footprint for large libraries. Underruns are detected ahead of time
+  and the voice fades out (no click); every underrun is counted and shown in the status bar.
+
+## D-011 GIG support deferred (Phase 2)
+
+- **Context:** the clean-room rule allows GIG support only from documentation the owner has approved.
+- **Decision:** a GIG loader is registered but returns "GIG support is not available yet". No GIG code is written until the
+  owner approves the documentation sources.
+- **Consequences:** `.gig` files show up in the browser and produce a clear error when loaded.
+
+## D-012 FX sends are post-fader (Phase 4)
+
+- **Decision:** send levels apply after the channel volume and mute/solo. A send is controlled by a MIDI CC (default 91 for
+  reverb, 93 for chorus) and ramps smoothly over each block.
+- **Consequences:** muting a channel also mutes its sends, as on a hardware desk.
+
+## D-013 Built-in effects instead of LADSPA (Phase 4)
+
+- **Context:** LADSPA is not available on Windows, and hosting VST plugins inside a plugin adds risk.
+- **Decision:** five built-in effects: Reverb, Delay, Chorus, Compressor and EQ. They run in 4 send-effect chains of up to
+  4 slots each.
+- **Consequences:** sessions are portable and the audio path is fully under our control. Hosting third-party effects can
+  come later.
+
+## D-014 JSON instrument library instead of SQLite (Phase 6)
+
+- **Decision:** the instrument library is stored as JSON in the user data folder; favourites are stored as XML. Search
+  supports regular expressions; a space means OR and `+` means AND.
+- **Consequences:** no extra native dependency. Search runs in memory over the loaded index; very large libraries (tens of thousands of files) have not been measured yet.
+
+## D-015 Program change keeps the old instrument until the new one loads (Phase 5)
+
+- **Decision:** a program change that resolves to an ON_DEMAND entry starts a background load; the channel keeps playing
+  its current instrument until the new one is ready.
+- **Consequences:** no silent gap or audio-thread stall. PERSISTENT entries load when they're mapped, so switching to them is instant.
+
+## D-016 LSCP server port 8888, localhost only, off by default (Phase 7)
+
+- **Decision:** the optional network control server listens on 127.0.0.1:8888 (configurable in Settings). It is off by default
+  and is never bound to other interfaces.
+- **Consequences:** existing LSCP clients can connect locally; nothing is exposed to the network.
+
+## D-017 Optional link-time optimisation (Phase 8)
+
+- **Decision:** CMake option `LINUS_LTO` (default OFF) adds JUCE's recommended LTO flags. Release builds in CI can switch it on.
+- **Consequences:** local builds stay fast; LTO links take several minutes.
+
+## D-018 JACK on Linux development builds (Phase 8)
+
+- **Decision:** Linux builds enable `JUCE_JACK=1` (libjack is loaded at run time). Windows builds are unaffected.
+- **Consequences:** the Linux standalone can run against a JACK server, which is also how the documentation screenshots are
+  taken with live audio under Xvfb.

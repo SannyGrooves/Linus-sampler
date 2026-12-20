@@ -113,11 +113,13 @@ TEST_CASE ("State round-trips through get/setStateInformation", "[processor][F-2
     REQUIRE (xml != nullptr);
     REQUIRE (xml->hasTagName ("LinusSamplerState"));
     REQUIRE (xml->getIntAttribute ("stateVersion") == LinusSamplerProcessor::stateVersion);
+    REQUIRE (xml->getChildByName ("Channels") != nullptr);
+    CHECK (xml->getChildByName ("Channels")->getNumChildElements() == 1);   // a new instance has one empty channel
 
     LinusSamplerProcessor q;
     q.setStateInformation (state.getData(), (int) state.getSize());   // must not crash
 
     const char garbage[] = "not a valid state";
     q.setStateInformation (garbage, (int) sizeof (garbage));          // must be ignored safely
-    SUCCEED();
+    CHECK (q.getSampler().channelIds().size() == 1);
 }
