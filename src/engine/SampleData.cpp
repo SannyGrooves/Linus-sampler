@@ -18,10 +18,28 @@ SamplePool::SamplePool()
 
 SampleDataPtr SamplePool::getOrLoadFile (const juce::File& file, const Options& options, juce::String& error)
 {
-    std::unique_ptr<juce::AudioFormatReader> reader (formatManager.createReaderFor (file));
+    // On Windows another process (for example real-time antivirus scanning a file that was just written) can hold a
+    // file briefly, so opening is retried a few times before giving up. This runs on loader threads, never on the audio thread.
+    std::unique_ptr<juce::AudioFormatReader> reader;
+    for (int attempt = 0;; ++attempt)
+    {
+        reader.reset (formatManager.createReaderFor (file));
+        if (reader != nullptr || attempt >= 6 || ! file.existsAsFile()) break;
+        openRetries.fetch_add (1);
+        juce::Thread::sleep (15 << attempt);   // 15, 30, ... 480 ms: about 1 s in total
+    }
     if (reader == nullptr)
     {
-        error = "Can't read audio file: " + file.getFullPathName();
+        juce::String why;
+        if (! file.existsAsFile())
+            why = "the file doesn't exist";
+        else
+        {
+            juce::FileInputStream in (file);
+            why = in.openedOk() ? "not a supported audio format (" + juce::String (file.getSize()) + " bytes)"
+                                : "couldn't open it: " + in.getStatus().getErrorMessage();
+        }
+        error = "Can't read audio file: " + file.getFullPathName() + " (" + why + ")";
         return nullptr;
     }
 

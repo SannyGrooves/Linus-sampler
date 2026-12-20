@@ -1,5 +1,7 @@
 #pragma once
 
+#include <atomic>
+
 #include <juce_audio_formats/juce_audio_formats.h>
 
 #include <map>
@@ -51,6 +53,9 @@ public:
 
     /** Loads (or returns the cached) sample for an audio file. Returns nullptr and sets `error` on failure. */
     SampleDataPtr getOrLoadFile (const juce::File& file, const Options& options, juce::String& error);
+
+    /** How many times opening a file had to be retried (diagnostics). */
+    std::atomic<int> openRetries { 0 };
 
     /** Registers a sample created in memory (e.g. from a SoundFont). Not cached by path. */
     static SampleDataPtr makeFromBuffer (juce::String name, juce::AudioBuffer<float>&& data, double sampleRate,

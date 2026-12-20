@@ -1,6 +1,8 @@
 // Phase 2: SFZ + SF2 loaders, instrument listing, background loading, errors, Unicode paths, GIG gate.
 
 #include <catch2/catch_test_macros.hpp>
+
+#include <cstdio>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include "support/AllocGuard.h"
@@ -155,6 +157,7 @@ TEST_CASE ("Demo content loads and plays", "[formats][demo]")
         auto out = renderOffline (s, notes ({ { 0.0, 0.6, key, 110 } }), 48000.0, 256, 0.3);
         CHECK (out.getMagnitude (0, 0, out.getNumSamples()) > 0.05f);
     }
+    std::printf ("Demo content: file opens retried %d time(s)\n", SamplePool::instance().openRetries.load());
 }
 
 TEST_CASE ("Corrupt and unsupported files fail cleanly", "[formats][F-13]")
