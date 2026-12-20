@@ -8,12 +8,13 @@ The suite is built with Catch2 v3 into one executable, `LinusTests`, and is regi
 | --- | --- |
 | `tests/unit/AllocGuardTests.cpp` | the allocation guard used to prove the audio thread doesn't allocate |
 | `tests/unit/ProcessorTests.cpp` | plugin construction, bus layouts, state save and restore, garbage state |
-| `tests/unit/EngineTests.cpp` | voice limit and stealing order, envelopes, loops, release triggers, keyswitches, round robin, exclusive groups, mute and solo, FX sends and routing, aux-bus fallback, disk streaming and slow-disk fades |
+| `tests/unit/EngineTests.cpp` | voice limit and stealing order, adding and removing channels during playback (output must be bit-identical), envelopes, loops, release triggers, keyswitches, round robin, exclusive groups, mute and solo, FX sends and routing, aux-bus fallback, disk streaming and slow-disk fades |
 | `tests/unit/FormatTests.cpp` | SFZ headers, inheritance, `#define` and `#include`, note names, warnings; SF2 presets, zones and generators; GIG stub error |
 | `tests/unit/ControlTests.cpp` | the `Sampler` command API, background loading, program changes through maps, LSCP tokenizer, commands, export and re-import, the LSCP server on localhost |
 | `tests/unit/LibraryTests.cpp` | library scans, search syntax, lost files and relinking, favourites, session round trip |
 | `tests/unit/GoldenTests.cpp` | renders a demo phrase offline and compares it with `tests/golden/demo-phrase.wav` |
-| `tests/unit/UiTests.cpp` | opens the editor at three sizes and paints every dialog; drag-and-drop payloads |
+| `tests/unit/UiTests.cpp` | opens the editor at three sizes and paints every dialog; opens and closes it 50 times; drag-and-drop payloads |
+| `tests/unit/BenchTests.cpp` | hidden benchmarks (`"[.bench]"`): RAM and streamed voices, FX cost, load times, library scan |
 
 ### Running them
 

@@ -13,7 +13,8 @@ add_executable(LinusTests
     unit/ControlTests.cpp
     unit/LibraryTests.cpp
     unit/GoldenTests.cpp
-    unit/UiTests.cpp)
+    unit/UiTests.cpp
+    unit/BenchTests.cpp)
 
 target_include_directories(LinusTests PRIVATE . ${CMAKE_SOURCE_DIR}/src)
 target_compile_definitions(LinusTests PRIVATE LINUS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")

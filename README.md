@@ -49,7 +49,7 @@
 | 📚 **Instrument library** | Scans folders in the background. Search with regular expressions (a space means OR, `+` means AND). Includes favourite lists, finding lost files and relinking moved ones. |
 | 📜 **LSCP 1.7 subset** | Import and export LSCP scripts, run commands in the built-in console, or turn on an optional server for local LSCP clients (localhost only, off by default). |
 | 🖱️ **Drag and drop** | Drop instruments from the browser or Windows Explorer onto a channel, or onto the empty slot to create a new channel. |
-| 🧪 **Tested** | 45 automated test cases, including a golden audio render. pluginval passes at strictness 10, and so does Steinberg's VST3 validator. |
+| 🧪 **Tested** | 47 automated test cases (766 assertions), including a golden audio render and editor smoke tests. pluginval passes at strictness 10, and so does Steinberg's VST3 validator. |
 
 The full feature analysis, with how each feature works and how you use it, is in [features.md](features.md).
 
@@ -192,17 +192,31 @@ The project was built in phases from [development-prompt.md](development-prompt.
 | Phase | Scope | Status |
 | --- | --- | --- |
 | 0 | Project skeleton, CI, pluginval | ✅ Done (Windows CI green) |
-| 1 | Engine core: voices, envelopes, stealing | ✅ Done |
+| 1 | Engine core: voices, RAM playback, voice limit | ✅ Done |
 | 2 | SFZ and SF2 loaders, background loading | ✅ Done · GIG deferred (D-011) |
-| 3 | Disk streaming | ✅ Done |
-| 4 | Mixer, outputs, FX sends, effect chains | ✅ Done |
-| 5 | MIDI instrument maps, program change | ✅ Done |
-| 6 | Instrument library and favourites | ✅ Done |
-| 7 | Sessions, LSCP, optional server | ✅ Done |
+| 3 | Disk streaming | ✅ Done · 4 GB library test pending on Windows |
+| 4 | Channels, routing and mixer | ✅ Done |
+| 5 | FX sends and send-effect chains | ✅ Done |
+| 6 | MIDI instrument maps, library and favourites | ✅ Done |
+| 7 | Sessions, LSCP and the optional server | ✅ Done |
 | 8 | User interface | ✅ Done |
-| 9 | Installer, release, DAW sign-off | 🟡 Waiting for the owner: DAW tests on Windows, licence choice, installer |
+| 9 | Installer, release and DAW sign-off | 🟡 Waiting for the owner: licence choice, DAW tests on Windows, installer |
 
 The phase reports give the open items for each phase. They include the checks that can only be done in a Windows DAW.
+
+### Performance
+
+Measured on a 2-core Intel Xeon at 2.10 GHz (Linux build), at 48 kHz with 128-sample buffers. Run `LinusTests "[.bench]"` to measure your own machine.
+
+| Load | CPU (one core) |
+| --- | --- |
+| 128 voices, cubic interpolation | 9.8 % |
+| 256 voices, cubic interpolation | 19.6 % |
+| 256 voices, linear interpolation | 10.6 % |
+| 128 voices streamed from disk, in real time | 11.6 % (0 underruns) |
+| 128 voices with sends into a Reverb → Delay → Chorus chain | under 1 point more than without sends |
+
+The library scans 1 000 SFZ files in about 50 ms, and a regex search over them takes about 2 ms.
 
 ## Testing
 

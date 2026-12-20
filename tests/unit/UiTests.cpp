@@ -52,3 +52,18 @@ TEST_CASE ("Drag payloads resolve to instrument files", "[ui]")
     CHECK (linus::ui::isInstrumentFile ("C:/x/a.SFZ"));
     CHECK_FALSE (linus::ui::isInstrumentFile ("C:/x/a.wav"));
 }
+
+TEST_CASE ("Editor opens and closes repeatedly", "[ui]")
+{
+    // In Debug builds JUCE's leak detector fails the run if any editor object leaks.
+    juce::ScopedJuceInitialiser_GUI init;
+    linus::LinusSamplerProcessor proc;
+    for (int i = 0; i < 50; ++i)
+    {
+        std::unique_ptr<juce::AudioProcessorEditor> ed (proc.createEditor());
+        REQUIRE (ed != nullptr);
+        ed->setSize (1100, 700);
+        if (auto* e = dynamic_cast<linus::LinusSamplerEditor*> (ed.get())) e->showOverlayForTesting (i % 4);
+    }
+    SUCCEED();
+}

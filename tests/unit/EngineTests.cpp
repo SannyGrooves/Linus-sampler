@@ -320,3 +320,58 @@ TEST_CASE ("Stream limit: voices beyond it play the RAM head and end", "[streami
     CHECK (out.getMagnitude (0, 0, 20000) > 0.2f);
     CHECK (out.getMagnitude (0, 48000, 24000) == 0.0f);
 }
+
+TEST_CASE ("Adding and removing channels during playback leaves other channels untouched", "[engine][F-12][KI-1]")
+{
+    juce::ScopedJuceInitialiser_GUI init;
+    Fixtures fx ("addremove");
+    fx.wav ("loop.wav", 440.0, 1.0, 48000, 0, 48000);
+    const auto inst = fx.sfz ("loop.sfz", "<region> sample=loop.wav pitch_keycenter=69 loop_mode=loop_continuous\n");
+
+    auto render = [&] (bool churn)
+    {
+        Sampler s;
+        s.prepare (48000.0, 128);
+        const int a = s.addChannel().value;
+        REQUIRE (s.loadInstrument (a, inst, 0, true).ok());
+        s.setChannelMidiChannel (a, 0);
+
+        juce::AudioBuffer<float> out (2, 48000), scratch (2, 128);
+        juce::MidiBuffer midi;
+        std::vector<int> extra;
+        for (int pos = 0, block = 0; pos < out.getNumSamples(); pos += 128, ++block)
+        {
+            midi.clear();
+            if (block == 0) midi.addEvent (juce::MidiMessage::noteOn (1, 69, (juce::uint8) 100), 0);
+            if (churn && block % 8 == 3)
+            {
+                const int ch = s.addChannel().value;          // the only note-on was in block 0, so new channels stay silent
+                REQUIRE (s.loadInstrument (ch, inst, 0, (block / 8) % 2 == 0).ok());   // alternate modal and background loads
+                s.setChannelMidiChannel (ch, 15);
+                extra.push_back (ch);
+            }
+            if (churn && block % 8 == 7 && extra.size() > 2)
+            {
+                REQUIRE (s.removeChannel (extra.front()).ok());
+                extra.erase (extra.begin());
+            }
+            s.pump();
+            s.collectGarbage (false);
+            std::array<std::array<float*, 2>, kNumOutputBuses> outputs {};
+            outputs[0] = { scratch.getWritePointer (0), scratch.getWritePointer (1) };
+            s.process (outputs, 128, midi);
+            out.copyFrom (0, pos, scratch, 0, 0, 128);
+            out.copyFrom (1, pos, scratch, 1, 0, 128);
+        }
+        s.waitForLoads (5000);
+        return out;
+    };
+
+    const auto clean = render (false);
+    const auto churned = render (true);
+    REQUIRE (clean.getMagnitude (0, 0, clean.getNumSamples()) > 0.1f);
+    float maxDiff = 0.0f;
+    for (int i = 0; i < clean.getNumSamples(); ++i)
+        maxDiff = std::max (maxDiff, std::abs (clean.getSample (0, i) - churned.getSample (0, i)));
+    CHECK (maxDiff == 0.0f);
+}
