@@ -86,6 +86,13 @@ void LinusSamplerProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
     }
     if (outputs[0][0] == nullptr) return;
 
+    // Host tempo for tempo-synced effects (Groove Delay sync); 120 BPM when the host gives none.
+    double bpm = 120.0;
+    if (auto* ph = getPlayHead())
+        if (auto pos = ph->getPosition())
+            if (auto b = pos->getBpm()) bpm = *b;
+    sampler.getEngine().hostBpm.store (bpm >= 20.0 && bpm <= 400.0 ? bpm : 120.0, std::memory_order_relaxed);
+
     sampler.process (outputs, n, merged);
     midi.clear();
 }

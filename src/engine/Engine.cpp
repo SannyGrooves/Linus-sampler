@@ -20,6 +20,7 @@ void Engine::prepare (double sr, int)
 {
     sampleRate = sr > 0 ? sr : 44100.0;
     for (auto& v : voices) freeVoice (v);
+    masterEq.prepare (sampleRate);
     diskStreamer.start();
 }
 
@@ -536,6 +537,7 @@ void Engine::mixAndRoute (std::array<std::array<float*, 2>, kNumOutputBuses>& ou
     }
 
     // Send effect chains (F-19)
+    const double bpm = hostBpm.load (std::memory_order_relaxed);
     for (int c = 0; c < kMaxChains; ++c)
     {
         auto& chn = chains[(size_t) c];
@@ -551,12 +553,18 @@ void Engine::mixAndRoute (std::array<std::array<float*, 2>, kNumOutputBuses>& ou
             juce::FloatVectorOperations::add (wr, chainIn.getReadPointer (base + 1), num);
             if (auto* fx = chn.slots[(size_t) pos].load (std::memory_order_acquire))
                 if (! fx->bypass.load (std::memory_order_relaxed))
+                {
+                    fx->setTempo (bpm);
                     fx->process (wl, wr, num);
+                }
         }
         const int b = busOrMain (chn.outputBus.load (std::memory_order_relaxed));
         busBuf.addFrom (b * 2, 0, wl, num);
         busBuf.addFrom (b * 2 + 1, 0, wr, num);
     }
+
+    // Master section: General EQ on the main output, then the master volume (F-17)
+    masterEq.process (busBuf.getWritePointer (0), busBuf.getWritePointer (1), num);
 
     const float g = globalVolume.load (std::memory_order_relaxed);
     for (int b = 0; b < kNumOutputBuses; ++b)

@@ -18,6 +18,28 @@ juce::ValueTree save (const Sampler& constSampler, const juce::ValueTree& extra)
     global.setProperty ("streams", s.streamLimit(), nullptr);
     root.appendChild (global, nullptr);
 
+    // Master section: General EQ on the main output
+    {
+        auto& eq = s.getEngine().masterEq;
+        juce::ValueTree m ("MasterEq");
+        m.setProperty ("on", eq.on.load(), nullptr);
+        m.setProperty ("outputGain", eq.outputGainDb.load(), nullptr);
+        for (int b = 0; b < MasterEq::kNumBands; ++b)
+        {
+            const auto p = eq.getBand (b);
+            juce::ValueTree bt ("Band");
+            bt.setProperty ("index", b, nullptr);
+            bt.setProperty ("enabled", p.enabled, nullptr);
+            bt.setProperty ("shape", (int) p.shape, nullptr);
+            bt.setProperty ("freq", p.freqHz, nullptr);
+            bt.setProperty ("gain", p.gainDb, nullptr);
+            bt.setProperty ("q", p.q, nullptr);
+            bt.setProperty ("slope", p.slopeDbOct, nullptr);
+            m.appendChild (bt, nullptr);
+        }
+        root.appendChild (m, nullptr);
+    }
+
     juce::ValueTree fxs ("Effects");
     for (int id : s.effectIds())
     {
@@ -114,6 +136,29 @@ juce::ValueTree load (Sampler& s, const juce::ValueTree& root, bool modal)
         s.setGlobalVolume ((float) global.getProperty ("volume", 1.0f));
         s.setVoiceLimit ((int) global.getProperty ("voices", kDefaultVoiceLimit));
         s.setStreamLimit ((int) global.getProperty ("streams", kDefaultStreamLimit));
+    }
+
+    // Sessions from before the master EQ have no MasterEq node: clearAll() left it flat.
+    const auto masterEq = root.getChildWithName ("MasterEq");
+    if (masterEq.isValid())
+    {
+        auto& eq = s.getEngine().masterEq;
+        eq.on.store ((bool) masterEq.getProperty ("on", true));
+        eq.outputGainDb.store (juce::jlimit (-24.0f, 24.0f, (float) masterEq.getProperty ("outputGain", 0.0f)));
+        for (auto bt : masterEq)
+        {
+            const int b = bt.getProperty ("index", -1);
+            if (! juce::isPositiveAndBelow (b, MasterEq::kNumBands)) continue;
+            auto p = MasterEq::defaultBand (b);
+            p.enabled = bt.getProperty ("enabled", p.enabled);
+            p.shape = (fx::geq::Shape) juce::jlimit (0, (int) fx::geq::Shape::Count - 1, (int) bt.getProperty ("shape", (int) p.shape));
+            p.freqHz = bt.getProperty ("freq", p.freqHz);
+            p.gainDb = bt.getProperty ("gain", p.gainDb);
+            p.q = bt.getProperty ("q", p.q);
+            p.slopeDbOct = bt.getProperty ("slope", p.slopeDbOct);
+            eq.setBand (b, p);
+        }
+        s.notify (SamplerEvent::Type::globalInfo);
     }
 
     std::map<int, int> effectIds;

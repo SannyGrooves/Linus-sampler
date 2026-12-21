@@ -343,9 +343,16 @@ juce::String LscpInterpreter::run (const juce::StringArray& t)
         const int p = argI (4);
         if (fx == nullptr || p < 0 || p >= fx->numParams()) return err (143, "No such input control");
         auto& pr = fx->param (p);
+        juce::String possibilities;
+        if (pr.isChoice())
+        {
+            juce::StringArray q;
+            for (auto& c : pr.choices) q.add (quote (c));
+            possibilities = "POSSIBILITIES: " + q.joinIntoString (",") + crlf;
+        }
         return "DESCRIPTION: " + pr.name + crlf + "VALUE: " + juce::String (pr.get(), 4) + crlf
              + "RANGE_MIN: " + juce::String (pr.minValue) + crlf + "RANGE_MAX: " + juce::String (pr.maxValue) + crlf
-             + "DEFAULT: " + juce::String (pr.defaultValue) + crlf + "." + crlf;
+             + "DEFAULT: " + juce::String (pr.defaultValue) + crlf + possibilities + "." + crlf;
     }
     if (is ({ "SET", "EFFECT_INSTANCE_INPUT_CONTROL", "VALUE" }) && need (6)) return fromResult (s.setEffectParam (argI (3), argI (4), argF (5)));
 

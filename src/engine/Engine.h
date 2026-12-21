@@ -5,6 +5,7 @@
 #include "engine/Types.h"
 #include "engine/Voice.h"
 #include "fx/Effects.h"
+#include "fx/MasterEq.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
 
@@ -100,6 +101,10 @@ public:
     std::atomic<float> globalVolume { 1.0f };             // F-17
     std::atomic<int> pitchBendRange { 2 };                // semitones
     std::atomic<bool> cubicInterpolation { true };
+    std::atomic<double> hostBpm { 120.0 };                // written by the processor each block; tempo-synced effects read it
+
+    /** General EQ on the main output, before the master volume (settings are atomics inside). */
+    MasterEq masterEq;
 
     // Telemetry (audio thread writes)
     std::atomic<int> totalVoices { 0 }, peakVoices { 0 }, totalStreams { 0 };

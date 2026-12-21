@@ -172,6 +172,7 @@ void LinusSamplerEditor::showOverlay (std::unique_ptr<Overlay> o)
 
 void LinusSamplerEditor::showLoadDialog (int ch) { showOverlay (std::make_unique<LoadDialog> (*this, ch)); }
 void LinusSamplerEditor::showEffects (int ch) { showOverlay (std::make_unique<EffectsDialog> (*this, ch)); }
+void LinusSamplerEditor::showMasterEq() { showOverlay (std::make_unique<MasterEqDialog> (*this)); }
 void LinusSamplerEditor::showSettings() { showOverlay (std::make_unique<SettingsDialog> (*this)); }
 
 void LinusSamplerEditor::showOverlayForTesting (int which)
@@ -179,7 +180,19 @@ void LinusSamplerEditor::showOverlayForTesting (int which)
     if (which == 0) showLoadDialog (selected);
     else if (which == 1) showEffects (selected);
     else if (which == 2) showSettings();
+    else if (which == 3) showMasterEq();
     else overlay.reset();
+}
+
+void LinusSamplerEditor::addSendChain (const juce::String& effectType, int cc, const juce::String& sendName, float level)
+{
+    auto chain = sampler().addChain (0);
+    if (chain.failed()) { setStatus (chain.message()); return; }
+    auto fx = sampler().createEffect (effectType);
+    if (fx.ok()) sampler().appendChainEffect (chain.value, fx.value);
+    auto send = sampler().createFxSend (selected, cc, sendName);
+    if (send.ok()) { sampler().setFxSendEffect (selected, send.value, chain.value, 0); sampler().setFxSendLevel (selected, send.value, level); }
+    setStatus (effectType + " added: MIDI CC " + juce::String (cc) + " controls the send level");
 }
 
 void LinusSamplerEditor::setStatus (const juce::String& text)
@@ -365,17 +378,13 @@ juce::PopupMenu LinusSamplerEditor::getMenuForIndex (int index, const juce::Stri
             break;
         case 4:
             m.addItem ("Effects window...", [this] { showEffects (selected); });
+            m.addItem ("Master EQ (main output)...", [this] { showMasterEq(); });
+            m.addSeparator();
             m.addItem ("Add send effect chain", [this] { auto r = sampler().addChain (0); setStatus (r.failed() ? juce::String (r.message()) : "Added chain " + juce::String (r.value + 1)); });
-            m.addItem ("Add reverb chain with a send on the selected channel", hasCh, false, [this]
-            {
-                auto chain = sampler().addChain (0);
-                if (chain.failed()) { setStatus (chain.message()); return; }
-                auto fx = sampler().createEffect ("Reverb");
-                sampler().appendChainEffect (chain.value, fx.value);
-                auto send = sampler().createFxSend (selected, 91, "Reverb send");
-                if (send.ok()) { sampler().setFxSendEffect (selected, send.value, chain.value, 0); sampler().setFxSendLevel (selected, send.value, 0.3f); }
-                setStatus ("Reverb added: CC 91 controls the send level");
-            });
+            m.addItem ("Add R3 Verb reverb chain with a send on the selected channel", hasCh, false,
+                       [this] { addSendChain (EffectFactory::mainReverb, 91, "Reverb send", 0.3f); });
+            m.addItem ("Add Groove Delay chain with a send on the selected channel", hasCh, false,
+                       [this] { addSendChain (EffectFactory::mainDelay, 94, "Delay send", 0.25f); });
             break;
         case 5:
             m.addItem ("Show browser", true, browserVisible, [this] { setBrowserVisible (! browserVisible); });
@@ -403,7 +412,8 @@ void LinusSamplerEditor::showQuickStart()
         "1. Click an empty channel's display to load an instrument (.sfz or .sf2), or double-click one in the library.\n"
         "2. Play the keyboard at the bottom, or MIDI from your DAW / controller. Each channel listens to its MIDI channel.\n"
         "3. Route a channel to an aux output with Output, and enable that output in your DAW.\n"
-        "4. Effects > Add reverb chain gives the selected channel a reverb send on MIDI CC 91.\n"
+        "4. Effects > Add R3 Verb / Groove Delay chain gives the selected channel a reverb send (MIDI CC 91) or a delay send (CC 94).\n"
+        "   The EQ button next to the master volume opens the master EQ on the main output.\n"
         "5. MIDI instrument maps (browser, Maps tab) let program changes switch instruments.\n"
         "6. Your DAW saves everything with the project. In the standalone app use File > Save session.");
 }

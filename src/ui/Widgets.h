@@ -89,6 +89,23 @@ private:
     juce::String text;
 };
 
+/** Caption + combo box, for switch / selector parameters (effect types, modulation waves, EQ shapes). */
+class ChoiceControl final : public juce::Component
+{
+public:
+    explicit ChoiceControl (juce::String caption) : text (std::move (caption)) { addAndMakeVisible (box); }
+    void resized() override { box.setBounds (getLocalBounds().withTrimmedTop (14)); }
+    void paint (juce::Graphics& g) override
+    {
+        g.setColour (colours::faint);
+        g.setFont (Fonts::body (10.0f));
+        g.drawText (text, getLocalBounds().removeFromTop (13), juce::Justification::left);
+    }
+    juce::ComboBox box;
+private:
+    juce::String text;
+};
+
 /** Amber primary button. */
 inline void makePrimary (juce::TextButton& b)
 {
