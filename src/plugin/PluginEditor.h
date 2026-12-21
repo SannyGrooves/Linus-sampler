@@ -5,6 +5,7 @@
 #include "ui/Dialogs.h"
 #include "ui/HeaderBar.h"
 #include "ui/Keyboard.h"
+#include "ui/MasterEqPanel.h"
 #include "ui/Theme.h"
 #include "ui/UiContext.h"
 
@@ -40,6 +41,7 @@ public:
     void loadIntoChannel (int ch, const juce::File& file, int index) override;
     void showLoadDialog (int ch) override;
     void showEffects (int ch) override;
+    void showMasterEq() override;
     void showSettings() override;
     void setStatus (const juce::String& text) override;
 
@@ -55,6 +57,8 @@ private:
     void timerCallback() override;
     void samplerEvent (const SamplerEvent&) override;
     void showOverlay (std::unique_ptr<ui::Overlay> o);
+    /** Creates a chain with `effectType`, and a send on the selected channel feeding it (MIDI CC `cc`). */
+    void addSendChain (const juce::String& effectType, int cc, const juce::String& sendName, float level);
     void openSession();
     void saveSession (bool saveAs);
     void exportScript (bool mapsOnly);

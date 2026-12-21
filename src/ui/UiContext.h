@@ -22,6 +22,7 @@ struct UiContext
     virtual void loadIntoChannel (int ch, const juce::File& file, int index) = 0;
     virtual void showLoadDialog (int ch) = 0;
     virtual void showEffects (int ch) = 0;
+    virtual void showMasterEq() = 0;
     virtual void showSettings() = 0;
     virtual void setStatus (const juce::String& text) = 0;
 };

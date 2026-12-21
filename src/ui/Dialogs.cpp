@@ -297,18 +297,34 @@ void LoadDialog::layout (juce::Rectangle<int> r)
 
 struct EffectsDialog::EffectBlock final : public juce::Component
 {
+    static constexpr int knobW = 58, knobH = 60, choiceW = 104, choiceH = 38, gap = 6, header = 30;
+
     EffectBlock (UiContext& c, int chain, int pos, int effectId) : ctx (c), chainId (chain), position (pos), id (effectId)
     {
         auto* fx = ctx.sampler().getEffect (id);
         for (int p = 0; fx != nullptr && p < fx->numParams(); ++p)
         {
-            auto* k = knobs.add (new LabelledKnob (fx->param (p).name));
             auto& prm = fx->param (p);
+            if (prm.isChoice())
+            {
+                auto* cc = choices.add (new ChoiceControl (prm.name));
+                cc->box.addItemList (prm.choices, 1);
+                cc->box.setSelectedItemIndex (prm.getIndex(), juce::dontSendNotification);
+                cc->box.onChange = [this, p, cc] { ctx.sampler().setEffectParam (id, p, (float) cc->box.getSelectedItemIndex()); };
+                addAndMakeVisible (cc);
+                continue;
+            }
+            auto* k = knobs.add (new LabelledKnob (prm.name));
             k->knob.setRange (prm.minValue, prm.maxValue, 0.0);
+            if (prm.skew != 1.0f) k->knob.setSkewFactor (prm.skew);
             k->knob.setValue (prm.get(), juce::dontSendNotification);
             k->knob.setDoubleClickReturnValue (true, prm.defaultValue);
             k->knob.setPopupDisplayEnabled (true, true, nullptr);
-            k->knob.textFromValueFunction = [u = prm.unit] (double v) { return juce::String (v, v < 10 ? 2 : 0) + (u.isNotEmpty() ? " " + u : juce::String()); };
+            k->knob.textFromValueFunction = [u = prm.unit] (double v)
+            {
+                const auto num = std::abs (v) >= 1000.0 && u == "Hz" ? juce::String (v / 1000.0, 2) + " k" : juce::String (v, std::abs (v) < 10 ? 2 : 0) + " ";
+                return (num + u).trim();
+            };
             k->knob.onValueChange = [this, p, k] { ctx.sampler().setEffectParam (id, p, (float) k->knob.getValue()); };
             addAndMakeVisible (k);
         }
@@ -336,17 +352,36 @@ struct EffectsDialog::EffectBlock final : public juce::Component
         g.setFont (Fonts::semibold (13.0f));
         if (auto* fx = ctx.sampler().getEffect (id)) g.drawText (fx->getType(), 12, 6, getWidth() - 70, 20, juce::Justification::left);
     }
+    /** Height needed to show every control at this width: selectors wrap in rows, then a grid of knobs. */
+    int heightForWidth (int width) const
+    {
+        const int inner = juce::jmax (1, width - 16);
+        const int perChoiceRow = juce::jmax (1, (inner + gap) / (choiceW + gap));
+        const int perKnobRow = juce::jmax (1, inner / knobW);
+        const int choiceRows = (choices.size() + perChoiceRow - 1) / perChoiceRow;
+        const int knobRows = (knobs.size() + perKnobRow - 1) / perKnobRow;
+        return header + choiceRows * (choiceH + gap) + knobRows * knobH + 10;
+    }
     void resized() override
     {
         remove.setBounds (getWidth() - 30, 6, 22, 20);
         bypass.setBounds (getWidth() - 56, 6, 22, 20);
-        auto r = getLocalBounds().reduced (8).withTrimmedTop (24);
-        const int w = juce::jmin (56, r.getWidth() / juce::jmax (1, knobs.size()));
-        for (auto* k : knobs) k->setBounds (r.removeFromLeft (w));
+        auto r = getLocalBounds().reduced (8, 0).withTrimmedTop (header);
+        const int perChoiceRow = juce::jmax (1, (r.getWidth() + gap) / (choiceW + gap));
+        for (int i = 0; i < choices.size(); ++i)
+        {
+            const int row = i / perChoiceRow, col = i % perChoiceRow;
+            choices[i]->setBounds (r.getX() + col * (choiceW + gap), r.getY() + row * (choiceH + gap), choiceW, choiceH);
+        }
+        if (! choices.isEmpty()) r.removeFromTop (((choices.size() + perChoiceRow - 1) / perChoiceRow) * (choiceH + gap));
+        const int perKnobRow = juce::jmax (1, r.getWidth() / knobW);
+        for (int i = 0; i < knobs.size(); ++i)
+            knobs[i]->setBounds (r.getX() + (i % perKnobRow) * knobW, r.getY() + (i / perKnobRow) * knobH, knobW, knobH - 4);
     }
     UiContext& ctx;
     int chainId, position, id;
     juce::OwnedArray<LabelledKnob> knobs;
+    juce::OwnedArray<ChoiceControl> choices;
     juce::TextButton bypass { "" }, remove { "x" };
 };
 
@@ -360,13 +395,24 @@ struct EffectsDialog::ChainView final : public juce::Component
         bus.setTooltip ("Where this chain's output goes");
         insert.onClick = [this]
         {
+            // Sections: Reverb (R3 Verb first), Delay (Groove Delay first), Modulation, Dynamics, EQ.
             juce::PopupMenu m;
-            for (auto& t : EffectFactory::availableTypes())
-                m.addItem (t + "  (" + EffectFactory::descriptionFor (t) + ")", [this, t]
-                {
-                    auto r = ctx.sampler().createEffect (t);
-                    if (r.ok() && ctx.sampler().appendChainEffect (id, r.value).failed()) { ctx.sampler().destroyEffect (r.value); ctx.setStatus ("This chain is full (4 effects)"); }
-                });
+            auto types = EffectFactory::availableTypes();
+            types.removeString (EffectFactory::mainReverb);
+            types.removeString (EffectFactory::mainDelay);
+            types.insert (0, EffectFactory::mainDelay);
+            types.insert (0, EffectFactory::mainReverb);
+            for (auto* section : { "Reverb", "Delay", "Modulation", "Dynamics", "EQ" })
+            {
+                m.addSectionHeader (section);
+                for (auto& t : types)
+                    if (EffectFactory::categoryFor (t) == section)
+                        m.addItem (t + "  (" + EffectFactory::descriptionFor (t) + ")", [this, t]
+                        {
+                            auto r = ctx.sampler().createEffect (t);
+                            if (r.ok() && ctx.sampler().appendChainEffect (id, r.value).failed()) { ctx.sampler().destroyEffect (r.value); ctx.setStatus ("This chain is full (4 effects)"); }
+                        });
+            }
             m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&insert));
         };
         removeChain.onClick = [this] { auto& s = ctx.sampler(); juce::MessageManager::callAsync ([&s, i = id] { s.removeChain (i); }); };
@@ -397,14 +443,25 @@ struct EffectsDialog::ChainView final : public juce::Component
             g.drawText (">", blocks[i]->getX() - 12, blocks[i]->getY(), 12, blocks[i]->getHeight(), juce::Justification::centred);
         }
     }
+    int blockWidth (int width) const
+    {
+        const int n = juce::jmax (1, blocks.size());
+        return (width - 24 - (n - 1) * 14) / n;
+    }
+    /** Tall enough for the effect with the most controls (they wrap into rows in narrow blocks). */
+    int preferredHeight (int width) const
+    {
+        int h = 90;
+        for (auto* b : blocks) h = juce::jmax (h, b->heightForWidth (blockWidth (width)));
+        return juce::jmax (150, h + 56);
+    }
     void resized() override
     {
         bus.setBounds (126, 8, 90, 24);
         removeChain.setBounds (getWidth() - 100, 8, 88, 24);
         insert.setBounds (getWidth() - 220, 8, 112, 24);
         auto r = getLocalBounds().reduced (12).withTrimmedTop (32);
-        const int n = juce::jmax (1, blocks.size());
-        const int w = (r.getWidth() - (n - 1) * 14) / n;
+        const int w = blockWidth (getWidth());
         for (auto* b : blocks) { b->setBounds (r.removeFromLeft (w)); r.removeFromLeft (14); }
     }
     UiContext& ctx;
@@ -558,7 +615,7 @@ void EffectsDialog::layout (juce::Rectangle<int> r)
     chainViewport.setBounds (c);
     int y = 0;
     const int w = c.getWidth() - 12;
-    for (auto& v : chains) { v->setBounds (0, y, w, 150); y += 162; }
+    for (auto& v : chains) { const int h = v->preferredHeight (w); v->setBounds (0, y, w, h); y += h + 12; }
     chainContent.setSize (w, juce::jmax (y, 10));
 }
 

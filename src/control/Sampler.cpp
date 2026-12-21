@@ -785,8 +785,10 @@ void Sampler::clearAll()
     nextEffectId = 0;
     instrumentMaps.removeAll();
     mapCache.clear();
+    engine.masterEq.resetToDefaults();   // master section back to flat
     notify (SamplerEvent::Type::mapCount);
     notify (SamplerEvent::Type::effectInstanceCount);
+    notify (SamplerEvent::Type::globalInfo);
 }
 
 } // namespace linus

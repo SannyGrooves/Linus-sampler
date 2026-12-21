@@ -15,6 +15,13 @@ HeaderBar::HeaderBar (UiContext& c) : ctx (c)
     master.onValueChange = [this] { ctx.sampler().setGlobalVolume ((float) master.getValue()); repaint (masterArea); };
     addAndMakeVisible (master);
 
+    makeToggle (eqButton, colours::teal);
+    eqButton.setClickingTogglesState (false);
+    eqButton.setTooltip ("Master EQ on the main output. Lit while it is shaping the sound.");
+    eqButton.onClick = [this] { ctx.showMasterEq(); };
+    eqButton.setToggleState (ctx.sampler().getEngine().masterEq.isActive(), juce::dontSendNotification);
+    addAndMakeVisible (eqButton);
+
     openButton.onClick = [this] { if (onOpenSession) onOpenSession(); };
     saveButton.onClick = [this] { if (onSaveSession) onSaveSession(); };
     makePrimary (addButton);
@@ -46,6 +53,8 @@ void HeaderBar::refresh()
     }
     if (! master.isMouseButtonDown() && std::abs (master.getValue() - ctx.sampler().globalVolume()) > 0.0005)
         master.setValue (ctx.sampler().globalVolume(), juce::dontSendNotification);
+    const bool eqActive = ctx.sampler().getEngine().masterEq.isActive();
+    if (eqButton.getToggleState() != eqActive) eqButton.setToggleState (eqActive, juce::dontSendNotification);
 }
 
 void HeaderBar::paint (juce::Graphics& g)
@@ -107,7 +116,7 @@ void HeaderBar::paint (juce::Graphics& g)
     // Master caption
     g.setColour (colours::dim);
     g.setFont (Fonts::body (11.0f));
-    auto cap = masterArea.withHeight (16);
+    auto cap = masterArea.withHeight (16).withTrimmedRight (masterArea.getWidth() - master.getWidth());
     g.drawText ("Master volume", cap, juce::Justification::left);
     g.drawText (juce::String (juce::Decibels::gainToDecibels ((float) master.getValue(), -60.0f), 1) + " dB", cap, juce::Justification::right);
 }
@@ -118,8 +127,12 @@ void HeaderBar::resized()
     r.removeFromLeft (200);
     lcdArea = r.removeFromLeft (juce::jmin (420, r.getWidth() / 2));
     r.removeFromLeft (16);
-    masterArea = r.removeFromLeft (190);
-    master.setBounds (masterArea.withTrimmedTop (16).withHeight (22));
+    // Master section: volume slider + EQ button
+    masterArea = r.removeFromLeft (236);
+    auto m = masterArea;
+    eqButton.setBounds (m.removeFromRight (40).withTrimmedTop (14).withHeight (26));
+    m.removeFromRight (6);
+    master.setBounds (m.withTrimmedTop (16).withHeight (22));
     auto buttons = r.removeFromRight (330).withSizeKeepingCentre (330, 30);
     addButton.setBounds (buttons.removeFromRight (116));
     buttons.removeFromRight (8);

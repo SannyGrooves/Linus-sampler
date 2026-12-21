@@ -18,7 +18,7 @@ TEST_CASE ("Editor opens, lays out and paints every dialog", "[ui]")
     for (auto size : { juce::Point<int> (1280, 820), juce::Point<int> (960, 640), juce::Point<int> (1600, 1000) })
     {
         editor->setSize (size.x, size.y);
-        for (int which = 0; which < 4; ++which)
+        for (int which = 0; which < 5; ++which)   // load, effects, settings, master EQ, none
         {
             editor->showOverlayForTesting (which);
             const auto img = editor->createComponentSnapshot (editor->getLocalBounds());
@@ -32,6 +32,47 @@ TEST_CASE ("Editor opens, lays out and paints every dialog", "[ui]")
     CHECK (proc.getSampler().channelIds().size() >= 5);
     const auto img = editor->createComponentSnapshot (editor->getLocalBounds());
     CHECK (img.isValid());
+}
+
+// Hidden (not run by ctest): LinusTests "[.screens]" with LINUS_SCREENSHOT_DIR set writes PNGs of the main window,
+// the effects window (R3 Verb + Groove Delay chain) and the master EQ panel, for docs and visual checks.
+TEST_CASE ("Screenshots of the main window, effects window and master EQ", "[.screens]")
+{
+    const auto dir = juce::SystemStats::getEnvironmentVariable ("LINUS_SCREENSHOT_DIR", {});
+    if (dir.isEmpty()) SKIP ("LINUS_SCREENSHOT_DIR not set");
+    juce::ScopedJuceInitialiser_GUI init;
+    linus::LinusSamplerProcessor proc;
+    std::unique_ptr<juce::AudioProcessorEditor> ed (proc.createEditor());
+    auto* editor = dynamic_cast<linus::LinusSamplerEditor*> (ed.get());
+    REQUIRE (editor != nullptr);
+    editor->setSize (1280, 820);
+
+    auto& s = proc.getSampler();
+    s.prepare (48000.0, 512);
+    const int ch = editor->selectedChannel();
+    const int chain = s.addChain().value;
+    s.appendChainEffect (chain, s.createEffect (linus::EffectFactory::mainReverb).value);
+    s.appendChainEffect (chain, s.createEffect (linus::EffectFactory::mainDelay).value);
+    if (const auto send = s.createFxSend (ch, 91, "Reverb send"); send.ok()) s.setFxSendEffect (ch, send.value, chain, 0);
+    auto& eq = s.getEngine().masterEq;
+    const std::array<std::pair<int, double>, 4> gains { { { 1, 2.5 }, { 2, -3.0 }, { 3, 1.5 }, { 4, 3.0 } } };
+    for (auto [band, gain] : gains) { auto p = eq.getBand (band); p.gainDb = gain; eq.setBand (band, p); }
+    auto lowCut = eq.getBand (0); lowCut.enabled = true; eq.setBand (0, lowCut);
+    s.pump();
+
+    auto save = [&] (const char* name)
+    {
+        juce::File f = juce::File (dir).getChildFile (name);
+        f.deleteFile();
+        juce::FileOutputStream out (f);
+        REQUIRE (juce::PNGImageFormat().writeImageToStream (editor->createComponentSnapshot (editor->getLocalBounds()), out));
+    };
+    editor->showOverlayForTesting (4);
+    save ("main.png");
+    editor->showOverlayForTesting (1);
+    save ("effects.png");
+    editor->showOverlayForTesting (3);
+    save ("master-eq.png");
 }
 
 TEST_CASE ("Drag payloads resolve to instrument files", "[ui]")
@@ -63,7 +104,7 @@ TEST_CASE ("Editor opens and closes repeatedly", "[ui]")
         std::unique_ptr<juce::AudioProcessorEditor> ed (proc.createEditor());
         REQUIRE (ed != nullptr);
         ed->setSize (1100, 700);
-        if (auto* e = dynamic_cast<linus::LinusSamplerEditor*> (ed.get())) e->showOverlayForTesting (i % 4);
+        if (auto* e = dynamic_cast<linus::LinusSamplerEditor*> (ed.get())) e->showOverlayForTesting (i % 5);
     }
     SUCCEED();
 }
