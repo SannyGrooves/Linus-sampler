@@ -9,6 +9,7 @@
 #include "support/AllocGuard.h"
 
 #include <cmath>
+#include <limits>
 
 using namespace linus;
 using Catch::Matchers::WithinAbs;
@@ -38,13 +39,13 @@ void runEq (MasterEq& eq, juce::AudioBuffer<float>& b)
 /** Peak of channel 0 over the second half of the buffer (filters settled). */
 float settledPeak (const juce::AudioBuffer<float>& b) { return b.getMagnitude (0, b.getNumSamples() / 2, b.getNumSamples() / 2); }
 
-double gainDbAt (MasterEq& eq, double hz)
+double gainDbAt (MasterEq& eq, double hz, float amp = 0.25f)
 {
     eq.prepare (kFs);
     juce::AudioBuffer<float> b (2, (int) kFs);
-    fillSine (b, hz);
+    fillSine (b, hz, amp);
     runEq (eq, b);
-    return juce::Decibels::gainToDecibels ((double) settledPeak (b) / 0.25);
+    return juce::Decibels::gainToDecibels ((double) settledPeak (b) / amp);
 }
 
 bool allFinite (const juce::AudioBuffer<float>& b, float limit)
@@ -183,6 +184,9 @@ TEST_CASE ("Master EQ is on the main output and saved with the session", "[fx][m
     eq.setBand (1, p);
     eq.outputGainDb.store (-1.5f);
     eq.on.store (false);
+    fx::geq::DynParams d;
+    d.on = true; d.thresholdDb = -27.0; d.rangeDb = -4.5; d.ratio = 6.0; d.attackMs = 3.0; d.releaseMs = 250.0;
+    eq.setDynamics (3, d);
 
     auto xml = session::save (a, {}).createXml();
     REQUIRE (xml != nullptr);
@@ -195,11 +199,145 @@ TEST_CASE ("Master EQ is on the main output and saved with the session", "[fx][m
     CHECK_THAT (r.freqHz, WithinAbs (700.0, 1e-2));
     CHECK_THAT (b.getEngine().masterEq.outputGainDb.load(), WithinAbs (-1.5, 1e-5));
     CHECK_FALSE (b.getEngine().masterEq.on.load());
+    const auto rd = b.getEngine().masterEq.getDynamics (3);
+    CHECK (rd.on);
+    CHECK_THAT (rd.thresholdDb, WithinAbs (-27.0, 1e-4));
+    CHECK_THAT (rd.rangeDb, WithinAbs (-4.5, 1e-4));
+    CHECK_THAT (rd.ratio, WithinAbs (6.0, 1e-4));
+    CHECK_THAT (rd.attackMs, WithinAbs (3.0, 1e-4));
+    CHECK_THAT (rd.releaseMs, WithinAbs (250.0, 1e-3));
+    CHECK_FALSE (b.getEngine().masterEq.getDynamics (2).on);
 
     // New session = flat EQ again
     b.clearAll();
     CHECK_FALSE (b.getEngine().masterEq.isActive());
     CHECK (b.getEngine().masterEq.getBand (1).shape == Shape::LowShelf);
+    CHECK_FALSE (b.getEngine().masterEq.getDynamics (3).on);
+}
+
+// ------------------------------------------------------------------------------------------------
+// Master EQ dynamics (GeneralEQ-24B dynamic EQ as a frequency-selective limiter)
+// ------------------------------------------------------------------------------------------------
+
+TEST_CASE ("Master EQ dynamics: gain computer matches GeneralEQ-24B", "[fx][mastereq][dynamics]")
+{
+    using namespace fx::geq;
+    CHECK (dynSoftKnee (-10.0) == 0.0);
+    CHECK (dynSoftKnee (-3.0) == 0.0);
+    CHECK_THAT (dynSoftKnee (0.0), WithinAbs (0.75, 1e-12));   // (0 + 3)^2 / 12
+    CHECK_THAT (dynSoftKnee (3.0), WithinAbs (3.0, 1e-12));    // knee joins the straight line
+    CHECK (dynSoftKnee (10.0) == 10.0);
+    CHECK_THAT (dynGainFactor (-10.0, -20.0, 20.0, -12.0), WithinAbs (10.0 * 0.95 / 12.0, 1e-12));
+    CHECK (dynGainFactor (0.0, -30.0, 20.0, -12.0) == 1.0);    // capped at the range
+    CHECK (dynGainFactor (-10.0, -20.0, 1.0, -12.0) == 0.0);   // 1:1 = no action
+    CHECK (dynGainFactor (-10.0, -20.0, 20.0, 0.0) == 0.0);
+    CHECK (shapeSupportsDynamics (Shape::Bell));
+    CHECK (shapeSupportsDynamics (Shape::HighShelf));
+    CHECK_FALSE (shapeSupportsDynamics (Shape::LowCut));
+
+    DynParams wild;
+    wild.rangeDb = 12.0;                 // upward ranges are not offered on the master: clamped to 0
+    wild.ratio = 100.0;
+    wild.attackMs = std::numeric_limits<double>::quiet_NaN();
+    const auto s = sanitised (wild);
+    CHECK (s.rangeDb == 0.0);
+    CHECK (s.ratio == 20.0);
+    CHECK (s.attackMs == DynParams {}.attackMs);
+}
+
+TEST_CASE ("Master EQ dynamics limit a loud band and leave the rest alone", "[fx][mastereq][dynamics]")
+{
+    MasterEq eq;
+    auto p = eq.getBand (2);
+    p.freqHz = 1000.0; p.q = 1.0; p.gainDb = 0.0;
+    eq.setBand (2, p);
+    fx::geq::DynParams d;
+    d.on = true; d.thresholdDb = -20.0; d.rangeDb = -12.0; d.ratio = 20.0; d.attackMs = 1.0; d.releaseMs = 50.0;
+    eq.setDynamics (2, d);
+    REQUIRE (eq.isDynamic (2));
+    REQUIRE (eq.isActive());
+
+    SECTION ("over the threshold: pulled down by (1 - 1/ratio) dB per dB")
+    {
+        // -12 dBFS sine at the band centre: 8 dB over, 8 * 0.95 = 7.6 dB of reduction
+        CHECK_THAT (gainDbAt (eq, 1000.0, 0.25f), WithinAbs (-7.6, 0.4));
+        CHECK_THAT (eq.gainReductionDb (2), WithinAbs (-7.6, 0.4));
+        CHECK_THAT (eq.detectorLevelDb (2), WithinAbs (-12.0, 0.4));
+    }
+    SECTION ("never more than the range")
+    {
+        CHECK_THAT (gainDbAt (eq, 1000.0, 0.7f), WithinAbs (-12.0, 0.4));   // 17 dB over, capped at -12
+    }
+    SECTION ("quiet material is untouched")
+    {
+        CHECK_THAT (gainDbAt (eq, 1000.0, 0.01f), WithinAbs (0.0, 0.05));
+        CHECK (eq.gainReductionDb (2) == 0.0f);
+    }
+    SECTION ("other frequencies don't trigger the band")
+    {
+        CHECK_THAT (gainDbAt (eq, 100.0, 0.25f), WithinAbs (0.0, 0.1));   // the band-pass trigger is ~20 dB down at 100 Hz
+    }
+    SECTION ("stereo-linked on the louder channel")
+    {
+        eq.prepare (kFs);
+        juce::AudioBuffer<float> b (2, (int) kFs);
+        for (int i = 0; i < b.getNumSamples(); ++i)
+        {
+            const float s = (float) std::sin (2.0 * juce::MathConstants<double>::pi * 1000.0 * i / kFs);
+            b.setSample (0, i, 0.01f * s);   // quiet left
+            b.setSample (1, i, 0.25f * s);   // loud right
+        }
+        runEq (eq, b);
+        const double leftDb = juce::Decibels::gainToDecibels ((double) settledPeak (b) / 0.01);
+        CHECK_THAT (leftDb, WithinAbs (-7.6, 0.4));
+    }
+    SECTION ("releases after the peak, and is bit-exact again once switched off")
+    {
+        eq.prepare (kFs);
+        juce::AudioBuffer<float> b (2, (int) (kFs * 0.5));
+        fillSine (b, 1000.0, 0.5f);
+        runEq (eq, b);
+        CHECK (eq.gainReductionDb (2) < -6.0f);
+        fillSine (b, 1000.0, 0.005f);
+        runEq (eq, b);
+        CHECK (eq.gainReductionDb (2) > -0.1f);   // 50 ms release: long back by the end of 0.5 s
+
+        d.on = false;
+        eq.setDynamics (2, d);
+        CHECK_FALSE (eq.isActive());
+        runEq (eq, b);   // the offset releases and the (0 dB) band ramps out
+        juce::Random rng (9);
+        for (int c = 0; c < 2; ++c) for (int i = 0; i < 4096; ++i) b.setSample (c, i, rng.nextFloat() - 0.5f);
+        juce::AudioBuffer<float> ref (b);
+        runEq (eq, b);
+        for (int c = 0; c < 2; ++c)
+            for (int i = 0; i < 4096; ++i)
+                REQUIRE (b.getSample (c, i) == ref.getSample (c, i));
+    }
+    SECTION ("a cut shape can't be dynamic")
+    {
+        auto cut = eq.getBand (0);
+        cut.enabled = true;
+        eq.setBand (0, cut);
+        eq.setDynamics (0, d);
+        CHECK_FALSE (eq.isDynamic (0));
+    }
+    SECTION ("limiting with every band moving never allocates")
+    {
+        for (int band = 1; band < 5; ++band) { auto bp = eq.getBand (band); bp.gainDb = 2.0; eq.setBand (band, bp); eq.setDynamics (band, d); }
+        eq.prepare (kFs);
+        juce::AudioBuffer<float> b (2, 512);
+        juce::Random rng (4);
+        test::AllocGuard::reset();
+        for (int block = 0; block < 200; ++block)
+        {
+            for (int c = 0; c < 2; ++c) for (int i = 0; i < 512; ++i) b.setSample (c, i, (rng.nextFloat() - 0.5f) * (block % 4 == 0 ? 1.5f : 0.05f));
+            test::ScopedAudioThread audio;
+            eq.process (b.getWritePointer (0), b.getWritePointer (1), 512);
+        }
+        CHECK (test::AllocGuard::audioThreadAllocations() == 0);
+        REQUIRE (allFinite (b, 10.0f));
+    }
 }
 
 // ------------------------------------------------------------------------------------------------

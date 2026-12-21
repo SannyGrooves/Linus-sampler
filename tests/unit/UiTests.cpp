@@ -58,6 +58,17 @@ TEST_CASE ("Screenshots of the main window, effects window and master EQ", "[.sc
     const std::array<std::pair<int, double>, 4> gains { { { 1, 2.5 }, { 2, -3.0 }, { 3, 1.5 }, { 4, 3.0 } } };
     for (auto [band, gain] : gains) { auto p = eq.getBand (band); p.gainDb = gain; eq.setBand (band, p); }
     auto lowCut = eq.getBand (0); lowCut.enabled = true; eq.setBand (0, lowCut);
+    // Low mid (the band the panel selects first) limits; a loud 400 Hz tone shows its gain reduction
+    linus::fx::geq::DynParams dyn;
+    dyn.on = true;
+    eq.setDynamics (2, dyn);
+    eq.prepare (48000.0);
+    juce::AudioBuffer<float> tone (2, 24000);
+    for (int i = 0; i < tone.getNumSamples(); ++i)
+        tone.setSample (0, i, 0.5f * (float) std::sin (2.0 * juce::MathConstants<double>::pi * 400.0 * i / 48000.0));
+    tone.copyFrom (1, 0, tone, 0, 0, tone.getNumSamples());
+    for (int start = 0; start < tone.getNumSamples(); start += 512)
+        eq.process (tone.getWritePointer (0) + start, tone.getWritePointer (1) + start, juce::jmin (512, tone.getNumSamples() - start));
     s.pump();
 
     auto save = [&] (const char* name)

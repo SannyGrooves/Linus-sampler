@@ -3,6 +3,7 @@
 namespace linus::ui
 {
 using fx::geq::BandParams;
+using fx::geq::DynParams;
 using fx::geq::Shape;
 
 namespace
@@ -109,23 +110,51 @@ struct MasterEqDialog::CurveView final : public juce::Component, public juce::Se
             g.fillPath (band);
         }
 
-        // total response
-        juce::Path total;
-        for (int i = 0; i < n; ++i)
+        // total response; with dynamic bands the static curve is drawn thin and the live one (including the gain
+        // reduction happening now) on top
+        auto responsePath = [&] (bool live)
         {
-            const auto pt = juce::Point<float> (xOf (freqAt (i)), yOf (c.totalDb (freqAt (i))));
-            if (i == 0) total.startNewSubPath (pt); else total.lineTo (pt);
+            juce::Path path;
+            for (int i = 0; i < n; ++i)
+            {
+                const auto pt = juce::Point<float> (xOf (freqAt (i)), yOf (c.totalDb (freqAt (i), live)));
+                if (i == 0) path.startNewSubPath (pt); else path.lineTo (pt);
+            }
+            return path;
+        };
+        if (c.anyDynamic && c.on)
+        {
+            g.setColour (colours::amberDim);
+            g.strokePath (responsePath (false), juce::PathStrokeType (1.2f));
+            g.setColour (colours::amber);
+            g.strokePath (responsePath (true), juce::PathStrokeType (2.0f));
         }
-        g.setColour (c.on ? colours::amber : colours::faint);
-        g.strokePath (total, juce::PathStrokeType (2.0f));
+        else
+        {
+            g.setColour (c.on ? colours::amber : colours::faint);
+            g.strokePath (responsePath (false), juce::PathStrokeType (2.0f));
+        }
         g.restoreState();
 
-        // handles
+        // handles; a dynamic band gets a teal ring and a line down to where its gain is pulled right now
         for (int b = 0; b < MasterEq::kNumBands; ++b)
         {
             const auto bp = owner.eq.getBand (b);
             const auto h = handleOf (b);
             auto r = juce::Rectangle<float> (18.0f, 18.0f).withCentre (h);
+            if (owner.eq.isDynamic (b))
+            {
+                const float gr = owner.eq.gainReductionDb (b);
+                if (gr < -0.05f && fx::geq::shapeUsesGain (bp.shape))
+                {
+                    const float y2 = yOf (bp.gainDb + gr);
+                    g.setColour (colours::teal);
+                    g.drawLine (h.x, h.y + 9.0f, h.x, y2, 2.0f);
+                    g.fillEllipse (juce::Rectangle<float> (7.0f, 7.0f).withCentre ({ h.x, y2 }));
+                }
+                g.setColour (colours::teal);
+                g.drawEllipse (r.expanded (3.5f), 1.5f);
+            }
             g.setColour (b == sel ? colours::amber : (bp.enabled ? colours::unitHi : colours::well));
             g.fillEllipse (r);
             g.setColour (bp.enabled ? colours::amber : colours::faint);
@@ -246,7 +275,16 @@ struct MasterEqDialog::BandStrip final : public juce::Component
         gain.setAlpha (gain.isEnabled() ? 1.0f : 0.35f);
         slope.setAlpha (slope.isEnabled() ? 1.0f : 0.35f);
         valueLine = hzText (p.freqHz) + (fx::geq::shapeUsesGain (p.shape) ? "  " + dbText (p.gainDb) : juce::String());
+        dynamic = owner.eq.isDynamic (band);
         repaint();
+    }
+
+    /** Gain reduction meter (timer). Repaints only when it moved visibly. */
+    void setReduction (float db)
+    {
+        if (std::abs (db - reduction) < 0.05f) return;
+        reduction = db;
+        repaint (getLocalBounds().removeFromRight (8));
     }
 
     void mouseDown (const juce::MouseEvent&) override { owner.selectBand (band); }
@@ -256,14 +294,21 @@ struct MasterEqDialog::BandStrip final : public juce::Component
         auto r = getLocalBounds().toFloat();
         g.setColour (colours::unit);
         g.fillRoundedRectangle (r, 4.0f);
-        g.setColour (selected ? colours::amber : juce::Colours::black);
-        g.drawRoundedRectangle (r.reduced (0.5f), 4.0f, selected ? 1.5f : 1.0f);
+        // dynamic bands: teal outline, and a gain-reduction bar down the right edge (full height = 30 dB)
+        g.setColour (selected ? colours::amber : (dynamic ? colours::teal : juce::Colours::black));
+        g.drawRoundedRectangle (r.reduced (0.5f), 4.0f, selected || dynamic ? 1.5f : 1.0f);
+        if (dynamic && reduction < -0.05f)
+        {
+            const float h = (r.getHeight() - 12.0f) * juce::jlimit (0.0f, 1.0f, -reduction / 30.0f);
+            g.setColour (colours::amber);
+            g.fillRect (juce::Rectangle<float> (r.getRight() - 6.0f, 6.0f, 3.0f, h));
+        }
         g.setColour (colours::text);
         g.setFont (Fonts::semibold (12.5f));
-        g.drawText (MasterEq::defaultBandName (band), 42, 4, getWidth() - 48, 16, juce::Justification::left);
-        g.setColour (colours::dim);
+        g.drawText (MasterEq::defaultBandName (band), 42, 4, getWidth() - 50, 16, juce::Justification::left);
+        g.setColour (dynamic ? colours::teal : colours::dim);
         g.setFont (Fonts::body (10.5f));
-        g.drawText (valueLine, 42, 19, getWidth() - 48, 12, juce::Justification::left);
+        g.drawText (valueLine, 42, 19, getWidth() - 50, 12, juce::Justification::left);
     }
 
     void resized() override
@@ -282,7 +327,8 @@ struct MasterEqDialog::BandStrip final : public juce::Component
 
     MasterEqDialog& owner;
     int band;
-    bool selected = false;
+    bool selected = false, dynamic = false;
+    float reduction = 0.0f;
     juce::String valueLine;
     juce::TextButton enable;
     ChoiceControl shape { "Shape" };
@@ -290,15 +336,171 @@ struct MasterEqDialog::BandStrip final : public juce::Component
 };
 
 // ------------------------------------------------------------------------------------------------
+// Dynamics of the selected band (GeneralEQ-24B dynamic EQ, used as a frequency-selective limiter)
+// ------------------------------------------------------------------------------------------------
+
+struct MasterEqDialog::DynamicsRow final : public juce::Component
+{
+    explicit DynamicsRow (MasterEqDialog& o) : owner (o)
+    {
+        makeToggle (enable, colours::teal);
+        enable.setButtonText ("Dynamic");
+        enable.setTooltip ("Make the selected band dynamic: when its frequency range goes over the threshold, the band pulls it down "
+                           "by up to Range. At 20:1 with a short attack it limits that range.");
+        enable.onClick = [this] { edit ([this] (DynParams& d) { d.on = enable.getToggleState(); }); };
+        addAndMakeVisible (enable);
+
+        using namespace fx::geq::dynrange;
+        setup (threshold, kThresholdMin, kThresholdMax, 0.0, kThresholdDefault, [] (double v) { return juce::String (v, 1) + " dB"; },
+               [] (DynParams& d, double v) { d.thresholdDb = v; });
+        setup (rangeKnob, kRangeMin, kRangeMax, 0.0, kRangeDefault, [] (double v) { return juce::String (v, 1) + " dB"; },
+               [] (DynParams& d, double v) { d.rangeDb = v; });
+        setup (ratio, kRatioMin, kRatioMax, 4.0, kRatioDefault,
+               [] (double v) { return v >= 19.95 ? juce::String ("20:1 (limit)") : juce::String (v, 1) + ":1"; },
+               [] (DynParams& d, double v) { d.ratio = v; });
+        setup (attack, kAttackMinMs, kAttackMaxMs, 10.0, kAttackDefaultMs, [] (double v) { return juce::String (v, v < 10.0 ? 1 : 0) + " ms"; },
+               [] (DynParams& d, double v) { d.attackMs = v; });
+        setup (release, kReleaseMinMs, kReleaseMaxMs, 150.0, kReleaseDefaultMs, [] (double v) { return juce::String (v, 0) + " ms"; },
+               [] (DynParams& d, double v) { d.releaseMs = v; });
+    }
+
+    template <typename Fmt, typename Apply>
+    void setup (LabelledKnob& k, double lo, double hi, double mid, double def, Fmt fmt, Apply apply)
+    {
+        k.knob.setRange (lo, hi, 0.0);
+        if (mid > lo && mid < hi) k.knob.setSkewFactorFromMidPoint (mid);
+        k.knob.setDoubleClickReturnValue (true, def);
+        k.knob.setPopupDisplayEnabled (true, true, nullptr);
+        k.knob.textFromValueFunction = fmt;
+        k.knob.onValueChange = [this, &k, apply] { const double v = k.knob.getValue(); edit ([&] (DynParams& d) { apply (d, v); }); };
+        addAndMakeVisible (k);
+    }
+
+    template <typename Fn>
+    void edit (Fn change)
+    {
+        auto d = owner.eq.getDynamics (owner.selectedBand);
+        change (d);
+        owner.setDynamics (owner.selectedBand, d);
+    }
+
+    void refresh (int b, const BandParams& p, const DynParams& d)
+    {
+        band = b;
+        supported = fx::geq::shapeSupportsDynamics (p.shape);
+        enable.setToggleState (d.on, juce::dontSendNotification);
+        enable.setEnabled (supported);
+        const std::array<std::pair<LabelledKnob*, double>, 5> values { { { &threshold, d.thresholdDb }, { &rangeKnob, d.rangeDb }, { &ratio, d.ratio },
+                                                                          { &attack, d.attackMs }, { &release, d.releaseMs } } };
+        for (const auto& [k, v] : values)
+        {
+            if (! k->knob.isMouseButtonDown()) k->knob.setValue (v, juce::dontSendNotification);
+            k->setEnabled (supported && d.on);
+            k->setAlpha (supported && d.on ? 1.0f : 0.4f);
+        }
+        thresholdDb = (float) d.thresholdDb;
+        rangeDb = (float) d.rangeDb;
+        active = owner.eq.isDynamic (b);
+        repaint();
+    }
+
+    /** Meters (timer). */
+    void setMeters (float levelDb, float reductionDb)
+    {
+        if (std::abs (levelDb - level) < 0.2f && std::abs (reductionDb - reduction) < 0.05f) return;
+        level = levelDb;
+        reduction = reductionDb;
+        repaint (meterArea);
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        auto r = getLocalBounds().toFloat();
+        g.setColour (colours::unit);
+        g.fillRoundedRectangle (r, 4.0f);
+        g.setColour (active ? colours::teal : juce::Colours::black);
+        g.drawRoundedRectangle (r.reduced (0.5f), 4.0f, active ? 1.5f : 1.0f);
+
+        g.setColour (colours::text);
+        g.setFont (Fonts::semibold (12.5f));
+        g.drawText ("Dynamics  -  " + juce::String (band + 1) + " " + MasterEq::defaultBandName (band), titleArea, juce::Justification::left);
+        g.setColour (colours::faint);
+        g.setFont (Fonts::body (10.5f));
+        g.drawFittedText (supported ? juce::String ("Pulls the band down when its range of the output goes over the threshold. "
+                                                    "20:1 = limiting.")
+                                    : juce::String ("Only Bell, Low/High Shelf and Flat Tilt bands can be dynamic."),
+                          noteArea, juce::Justification::topLeft, 3);
+
+        // meters: band level against the threshold, and the gain reduction
+        auto m = meterArea.toFloat();
+        auto levelBar = m.removeFromTop (m.getHeight() * 0.5f).reduced (0.0f, 5.0f).withTrimmedLeft (34.0f);
+        auto grBar = m.reduced (0.0f, 5.0f).withTrimmedLeft (34.0f);
+        g.setFont (Fonts::body (10.0f));
+        g.setColour (colours::faint);
+        g.drawText ("Level", meterArea.getX(), (int) levelBar.getY(), 32, (int) levelBar.getHeight(), juce::Justification::left);
+        g.drawText ("GR", meterArea.getX(), (int) grBar.getY(), 32, (int) grBar.getHeight(), juce::Justification::left);
+        for (auto bar : { levelBar, grBar }) { g.setColour (colours::well); g.fillRoundedRectangle (bar, 2.0f); }
+
+        constexpr float lo = -60.0f;
+        const auto xOfDb = [&] (float db) { return levelBar.getX() + levelBar.getWidth() * juce::jlimit (0.0f, 1.0f, (db - lo) / -lo); };
+        if (active && level > lo)
+        {
+            g.setColour (level > thresholdDb ? colours::amber : colours::teal.withAlpha (0.8f));
+            g.fillRoundedRectangle (levelBar.withRight (xOfDb (level)), 2.0f);
+        }
+        g.setColour (colours::text);
+        g.drawVerticalLine (juce::roundToInt (xOfDb (thresholdDb)), levelBar.getY() - 2.0f, levelBar.getBottom() + 2.0f);
+
+        // GR grows from the right edge to the left; full width = 30 dB, the range is marked
+        const auto xOfGr = [&] (float db) { return grBar.getRight() - grBar.getWidth() * juce::jlimit (0.0f, 1.0f, -db / 30.0f); };
+        if (active && reduction < -0.05f)
+        {
+            g.setColour (colours::amber);
+            g.fillRoundedRectangle (grBar.withLeft (xOfGr (reduction)), 2.0f);
+        }
+        g.setColour (colours::dim);
+        g.drawVerticalLine (juce::roundToInt (xOfGr (rangeDb)), grBar.getY() - 2.0f, grBar.getBottom() + 2.0f);
+        g.setColour (colours::text);
+        g.setFont (Fonts::semibold (10.5f));
+        g.drawText (active ? juce::String (reduction, 1) + " dB" : juce::String ("off"), grBar.reduced (4.0f, 0.0f).toNearestInt(), juce::Justification::left);
+    }
+
+    void resized() override
+    {
+        auto r = getLocalBounds().reduced (10, 6);
+        auto left = r.removeFromLeft (200);
+        titleArea = left.removeFromTop (18);
+        enable.setBounds (left.removeFromTop (26).withWidth (90));
+        left.removeFromTop (4);
+        noteArea = left;
+        r.removeFromLeft (10);
+        meterArea = r.removeFromRight (juce::jmin (220, r.getWidth() / 3));
+        r.removeFromRight (10);
+        const int w = juce::jmin (76, r.getWidth() / 5);
+        for (auto* k : { &threshold, &rangeKnob, &ratio, &attack, &release }) k->setBounds (r.removeFromLeft (w));
+    }
+
+    MasterEqDialog& owner;
+    int band = 0;
+    bool supported = true, active = false;
+    float thresholdDb = -18.0f, rangeDb = -9.0f, level = -120.0f, reduction = 0.0f;
+    juce::TextButton enable;
+    LabelledKnob threshold { "Threshold" }, rangeKnob { "Range" }, ratio { "Ratio" }, attack { "Attack" }, release { "Release" };
+    juce::Rectangle<int> titleArea, noteArea, meterArea;
+};
+
+// ------------------------------------------------------------------------------------------------
 // Dialog
 // ------------------------------------------------------------------------------------------------
 
 MasterEqDialog::MasterEqDialog (UiContext& c)
-    : Overlay ("Master EQ  -  main output", 1040, 640), ctx (c), eq (c.sampler().getEngine().masterEq)
+    : Overlay ("Master EQ  -  main output", 1040, 740), ctx (c), eq (c.sampler().getEngine().masterEq)
 {
     curve = std::make_unique<CurveView> (*this);
     addAndMakeVisible (*curve);
     for (int b = 0; b < MasterEq::kNumBands; ++b) addAndMakeVisible (strips.add (new BandStrip (*this, b)));
+    dynRow = std::make_unique<DynamicsRow> (*this);
+    addAndMakeVisible (*dynRow);
 
     makeToggle (onButton, colours::teal);
     onButton.setTooltip ("Switch the master EQ in or out (A/B against the flat signal)");
@@ -313,6 +515,7 @@ MasterEqDialog::MasterEqDialog (UiContext& c)
     for (auto* comp : std::initializer_list<juce::Component*> { &onButton, &flatButton, &trim }) addAndMakeVisible (comp);
 
     refreshControls();
+    updateMeters();
     startTimerHz (15);
 }
 
@@ -321,7 +524,11 @@ MasterEqDialog::~MasterEqDialog() { stopTimer(); }
 MasterEqDialog::Snapshot MasterEqDialog::snapshot() const
 {
     Snapshot s;
-    for (int b = 0; b < MasterEq::kNumBands; ++b) s.bands[(size_t) b] = eq.getBand (b);
+    for (int b = 0; b < MasterEq::kNumBands; ++b)
+    {
+        s.bands[(size_t) b] = eq.getBand (b);
+        s.dyns[(size_t) b] = eq.getDynamics (b);
+    }
     s.on = eq.on.load();
     s.trim = eq.outputGainDb.load();
     return s;
@@ -330,12 +537,28 @@ MasterEqDialog::Snapshot MasterEqDialog::snapshot() const
 void MasterEqDialog::timerCallback()
 {
     if (! (snapshot() == shown)) refreshControls();
+    updateMeters();
+}
+
+void MasterEqDialog::updateMeters()
+{
+    bool moving = false;
+    for (int b = 0; b < strips.size(); ++b)
+    {
+        const float gr = eq.gainReductionDb (b);
+        strips[b]->setReduction (gr);
+        moving = moving || gr < -0.01f;
+    }
+    dynRow->setMeters (eq.detectorLevelDb (selectedBand), eq.gainReductionDb (selectedBand));
+    if (moving || wasMoving) curve->repaint();   // live curve, and once more when the reduction has gone back to 0
+    wasMoving = moving;
 }
 
 void MasterEqDialog::refreshControls()
 {
     shown = snapshot();
     for (int b = 0; b < strips.size(); ++b) strips[b]->refresh (shown.bands[(size_t) b], b == selectedBand);
+    dynRow->refresh (selectedBand, shown.bands[(size_t) selectedBand], shown.dyns[(size_t) selectedBand]);
     onButton.setToggleState (shown.on, juce::dontSendNotification);
     onButton.setButtonText (shown.on ? "EQ in" : "EQ out");
     if (! trim.knob.isMouseButtonDown()) trim.knob.setValue (shown.trim, juce::dontSendNotification);
@@ -345,6 +568,12 @@ void MasterEqDialog::refreshControls()
 void MasterEqDialog::setBand (int band, const BandParams& p)
 {
     eq.setBand (band, p);
+    refreshControls();
+}
+
+void MasterEqDialog::setDynamics (int band, const DynParams& d)
+{
+    eq.setDynamics (band, d);
     refreshControls();
 }
 
@@ -360,7 +589,8 @@ void MasterEqDialog::paint (juce::Graphics& g)
     g.setColour (colours::faint);
     g.setFont (Fonts::body (11.0f));
     g.drawFittedText ("General EQ on the main output, before the master volume. Analog-matched minimum-phase filters "
-                      "(GeneralEQ-24B design), so the curve is exactly what you hear.",
+                      "(GeneralEQ-24B design), so the curve is exactly what you hear. Dynamic bands (teal) limit their "
+                      "range; the bright curve then shows what is applied right now.",
                       sideArea.withTop (flatButton.getBottom() + 14), juce::Justification::topLeft, 12);
 }
 
@@ -375,8 +605,10 @@ void MasterEqDialog::layout (juce::Rectangle<int> r)
     side.removeFromTop (8);
     flatButton.setBounds (side.removeFromTop (28));
 
-    auto stripsArea = r.removeFromBottom (juce::jmin (210, r.getHeight() / 2));
-    r.removeFromBottom (12);
+    dynRow->setBounds (r.removeFromBottom (juce::jmin (96, r.getHeight() / 5)));
+    r.removeFromBottom (10);
+    auto stripsArea = r.removeFromBottom (juce::jmin (206, r.getHeight() / 2));
+    r.removeFromBottom (10);
     curve->setBounds (r);
     const int gap = 8, n = strips.size();
     const int w = (stripsArea.getWidth() - (n - 1) * gap) / n;
