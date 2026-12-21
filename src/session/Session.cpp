@@ -35,6 +35,13 @@ juce::ValueTree save (const Sampler& constSampler, const juce::ValueTree& extra)
             bt.setProperty ("gain", p.gainDb, nullptr);
             bt.setProperty ("q", p.q, nullptr);
             bt.setProperty ("slope", p.slopeDbOct, nullptr);
+            const auto d = eq.getDynamics (b);
+            bt.setProperty ("dynOn", d.on, nullptr);
+            bt.setProperty ("dynThreshold", d.thresholdDb, nullptr);
+            bt.setProperty ("dynRange", d.rangeDb, nullptr);
+            bt.setProperty ("dynRatio", d.ratio, nullptr);
+            bt.setProperty ("dynAttack", d.attackMs, nullptr);
+            bt.setProperty ("dynRelease", d.releaseMs, nullptr);
             m.appendChild (bt, nullptr);
         }
         root.appendChild (m, nullptr);
@@ -157,6 +164,14 @@ juce::ValueTree load (Sampler& s, const juce::ValueTree& root, bool modal)
             p.q = bt.getProperty ("q", p.q);
             p.slopeDbOct = bt.getProperty ("slope", p.slopeDbOct);
             eq.setBand (b, p);
+            fx::geq::DynParams d;   // sessions without dynamics load with the band static
+            d.on = bt.getProperty ("dynOn", d.on);
+            d.thresholdDb = bt.getProperty ("dynThreshold", d.thresholdDb);
+            d.rangeDb = bt.getProperty ("dynRange", d.rangeDb);
+            d.ratio = bt.getProperty ("dynRatio", d.ratio);
+            d.attackMs = bt.getProperty ("dynAttack", d.attackMs);
+            d.releaseMs = bt.getProperty ("dynRelease", d.releaseMs);
+            eq.setDynamics (b, d);
         }
         s.notify (SamplerEvent::Type::globalInfo);
     }
