@@ -23,6 +23,8 @@ struct UiContext
     virtual void showLoadDialog (int ch) = 0;
     virtual void showEffects (int ch) = 0;
     virtual void showMasterEq() = 0;
+    /** The detailed library browser: page 0 browse by category, 1 bulk import. */
+    virtual void showLibraryBrowser (int page) = 0;
     virtual void showSettings() = 0;
     virtual void setStatus (const juce::String& text) = 0;
 };

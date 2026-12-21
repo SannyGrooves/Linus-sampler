@@ -2,11 +2,39 @@
 #include "formats/FormatLoader.h"
 
 #include <regex>
+#include <set>
 
 namespace linus
 {
 
 using Lock = std::lock_guard<std::recursive_mutex>;
+
+namespace
+{
+/** The name as it was in the file: drops the " [context]" or " (2)" that keeps library names unique. */
+juce::String nameForClassifying (const juce::String& name)
+{
+    auto n = name.trimEnd();
+    if (n.endsWithChar (']') && n.containsChar ('['))
+        n = n.upToLastOccurrenceOf ("[", false, false).trimEnd();
+    else if (n.endsWithChar (')') && n.containsChar ('('))
+    {
+        const auto inner = n.fromLastOccurrenceOf ("(", false, false).dropLastCharacters (1);
+        if (inner.isNotEmpty() && inner.containsOnly ("0123456789")) n = n.upToLastOccurrenceOf ("(", false, false).trimEnd();
+    }
+    return n;
+}
+
+/** Old libraries kept a SoundFont preset's bank and program only in the description ("Bank 0, program 12"). */
+void parseBankProgram (const juce::String& d, int& bank, int& program)
+{
+    if (! d.startsWith ("Bank ") || ! d.contains (", program ")) return;
+    bank = d.fromFirstOccurrenceOf ("Bank ", false, false).getIntValue();
+    program = d.fromFirstOccurrenceOf (", program ", false, false).getIntValue();
+}
+
+juce::String instrumentKey (const juce::File& f, int index) { return f.getFullPathName() + "|" + juce::String (index); }
+} // namespace
 
 juce::String InstrumentLibrary::normalise (const juce::String& pathIn)
 {
@@ -319,6 +347,96 @@ bool InstrumentLibrary::setInstrumentKeywords (int id, const juce::String& keywo
     changed(); return true;
 }
 
+// ---- categories
+
+void InstrumentLibrary::classify (LibraryInstrument& in, int presetsInFile)
+{
+    if (in.categoryManual) return;
+    CategoryInput ci;
+    ci.name = nameForClassifying (in.name);
+    ci.fileName = in.file.getFileNameWithoutExtension();
+    auto dir = in.file.getParentDirectory();
+    for (int i = 0; i < 3 && dir.getParentDirectory() != dir; ++i, dir = dir.getParentDirectory())
+        if (dir.getFileName().isNotEmpty()) ci.folders.add (dir.getFileName());
+    juce::StringArray libraryFolders;
+    libraryFolders.addTokens (in.directory, "/", "");
+    libraryFolders.removeEmptyStrings();
+    for (int i = libraryFolders.size(); --i >= 0;) ci.folders.addIfNotAlreadyThere (libraryFolders[i]);
+    ci.formatFamily = in.formatFamily;
+    ci.isDrum = in.isDrum;
+    ci.bank = in.bank;
+    ci.program = in.program;
+    ci.presetsInFile = presetsInFile;
+    const auto c = classifyInstrument (ci);
+    in.category = c.category;
+    in.categoryReason = c.reason;
+}
+
+std::map<juce::String, int> InstrumentLibrary::presetsPerFileLocked() const
+{
+    std::map<juce::String, int> n;
+    for (auto& [id, in] : instruments) ++n[in.file.getFullPathName()];
+    return n;
+}
+
+bool InstrumentLibrary::setInstrumentCategory (int id, Category category)
+{
+    {
+        Lock l (mutex);
+        auto it = instruments.find (id);
+        if (it == instruments.end() || category == Category::count) return false;
+        it->second.category = category;
+        it->second.categoryManual = true;
+        it->second.categoryReason = "set by hand";
+    }
+    changed();
+    return true;
+}
+
+bool InstrumentLibrary::resetInstrumentCategory (int id)
+{
+    {
+        Lock l (mutex);
+        auto it = instruments.find (id);
+        if (it == instruments.end()) return false;
+        it->second.categoryManual = false;
+        int presets = 0;
+        for (auto& [i, in] : instruments) if (in.file == it->second.file) ++presets;
+        classify (it->second, presets);
+    }
+    changed();
+    return true;
+}
+
+int InstrumentLibrary::reclassifyAll (bool includeManual)
+{
+    int n = 0;
+    {
+        Lock l (mutex);
+        auto presets = presetsPerFileLocked();
+        for (auto& [id, in] : instruments)
+        {
+            if (in.categoryManual && ! includeManual) continue;
+            const auto before = in.category;
+            in.categoryManual = false;
+            classify (in, presets[in.file.getFullPathName()]);
+            if (in.category != before) ++n;
+        }
+    }
+    changed();
+    return n;
+}
+
+CategoryCounts InstrumentLibrary::categoryCounts (const juce::String& dirIn) const
+{
+    Lock l (mutex);
+    const auto dir = normalise (dirIn);
+    CategoryCounts counts {};
+    for (auto& [id, in] : instruments)
+        if (isInside (in.directory, dir)) ++counts[(size_t) in.category];
+    return counts;
+}
+
 int InstrumentLibrary::addInstrumentsLocked (const juce::String& dbDirIn, const juce::File& source, ScanMode mode, bool fileAsDir, int index, ScanJobInfo* info)
 {
     const auto dbDir = normalise (dbDirIn);
@@ -369,8 +487,8 @@ int InstrumentLibrary::addInstrumentsLocked (const juce::String& dbDirIn, const 
                 LibraryInstrument in;
                 in.id = nextId++;
                 in.directory = dir;
-                in.name = uniqueNameLocked (dir, (infos.size() > 1 || infos[(size_t) i].name.isNotEmpty())
-                                                    ? infos[(size_t) i].name.replaceCharacter ('/', '-') : f.getFileNameWithoutExtension());
+                in.name = (infos.size() > 1 || infos[(size_t) i].name.isNotEmpty())
+                              ? infos[(size_t) i].name.replaceCharacter ('/', '-') : f.getFileNameWithoutExtension();
                 in.file = f;
                 in.index = i;
                 in.formatFamily = infos[(size_t) i].formatFamily;
@@ -381,8 +499,13 @@ int InstrumentLibrary::addInstrumentsLocked (const juce::String& dbDirIn, const 
                 in.isDrum = infos[(size_t) i].isDrum || f.getFileName().containsIgnoreCase ("drum") || f.getFileName().containsIgnoreCase ("kit");
                 in.product = infos[(size_t) i].product;
                 in.artists = infos[(size_t) i].artists;
+                in.bank = infos[(size_t) i].bank;
+                in.program = infos[(size_t) i].program;
+                classify (in, (int) infos.size());
+                in.name = uniqueNameLocked (dir, in.name);
                 instruments[in.id] = in;
                 ++added;
+                if (info) ++info->categories[(size_t) in.category];
             }
         }
         ++scanned;
@@ -432,6 +555,217 @@ int InstrumentLibrary::addInstruments (const juce::String& dbDir, const juce::Fi
     return id;
 }
 
+// ---- bulk import
+
+namespace
+{
+/** A free name in `dir`: the name, then "name [context]", then "name (2)", "name (3)"... */
+juce::String uniqueIn (const std::set<juce::String>& names, const juce::String& dir, const juce::String& name, const juce::String& context)
+{
+    auto taken = [&] (const juce::String& n) { return names.count (dir + "\n" + n) > 0; };
+    if (! taken (name)) return name;
+    if (context.isNotEmpty() && context != name && ! taken (name + " [" + context + "]")) return name + " [" + context + "]";
+    for (int i = 2;; ++i)
+        if (! taken (name + " (" + juce::String (i) + ")")) return name + " (" + juce::String (i) + ")";
+}
+} // namespace
+
+int InstrumentLibrary::bulkImportRun (const juce::Array<juce::File>& sources, const BulkImportOptions& opt, ScanJobInfo* info,
+                                      std::function<bool()> shouldStop)
+{
+    auto stop = [&] { return shouldStop != nullptr && shouldStop(); };
+    auto wanted = [&] (const juce::File& f) { return (opt.sfz && f.hasFileExtension ("sfz")) || (opt.sf2 && f.hasFileExtension ("sf2")); };
+    const auto base = normalise (opt.baseDir);
+    if (info) { Lock l (mutex); info->bulk = true; info->collecting = true; }
+
+    // 1. Find the files, each once, remembering the folder it was found from (for the keep-folders layout).
+    struct Item { juce::File file, root; };
+    std::vector<Item> items;
+    std::set<juce::String> seen;
+    bool cancelled = false;
+    auto addFile = [&] (const juce::File& f, const juce::File& root)
+    {
+        if (wanted (f) && seen.insert (f.getFullPathName()).second) items.push_back ({ f, root });
+    };
+    for (auto& src : sources)
+    {
+        if (cancelled || (cancelled = stop())) break;
+        if (src.existsAsFile()) { addFile (src, src.getParentDirectory()); continue; }
+        if (! src.isDirectory()) continue;
+        int n = 0;
+        for (auto& entry : juce::RangedDirectoryIterator (src, opt.recursive, "*", juce::File::findFiles))
+        {
+            addFile (entry.getFile(), src);
+            if ((++n & 127) == 0)
+            {
+                if ((cancelled = stop())) break;
+                if (info) { Lock l (mutex); info->filesTotal = (int) items.size(); info->scanning = entry.getFile().getParentDirectory().getFullPathName(); }
+            }
+        }
+    }
+    std::sort (items.begin(), items.end(), [] (const Item& a, const Item& b) { return a.file.getFullPathName() < b.file.getFullPathName(); });
+    if (info) { Lock l (mutex); info->collecting = false; info->filesTotal = (int) items.size(); }
+
+    // 2. Lookups, so each new instrument costs a set lookup instead of a pass over the whole library.
+    std::set<juce::String> existing, names;
+    {
+        Lock l (mutex);
+        for (auto& [id, in] : instruments)
+        {
+            existing.insert (opt.skipExisting ? instrumentKey (in.file, in.index) : in.directory + "\n" + instrumentKey (in.file, in.index));
+            names.insert (in.directory + "\n" + in.name);
+        }
+    }
+
+    // 3. Read each file's instruments outside the lock, categorise them, then add them.
+    int added = 0, failed = 0, skipped = 0, scanned = 0;
+    CategoryCounts counts {};
+    for (auto& item : items)
+    {
+        if (cancelled || (cancelled = stop())) break;
+        if (info) { Lock l (mutex); info->scanning = item.file.getFullPathName(); }
+        const auto& f = item.file;
+        std::vector<InstrumentInfo> infos;
+        juce::String error;
+        const auto* loader = FormatRegistry::instance().loaderFor (f);
+        if (loader == nullptr || ! loader->listInstruments (f, infos, error) || infos.empty()) ++failed;
+        else
+        {
+            const auto now = juce::Time::getCurrentTime();
+            const bool sf2 = f.hasFileExtension ("sf2");
+            const auto context = sf2 ? f.getFileNameWithoutExtension() : f.getParentDirectory().getFileName();
+            std::vector<LibraryInstrument> fresh;
+            for (int i = 0; i < (int) infos.size(); ++i)
+            {
+                const auto& src = infos[(size_t) i];
+                LibraryInstrument in;
+                in.name = (infos.size() > 1 || src.name.isNotEmpty()) ? src.name.replaceCharacter ('/', '-') : f.getFileNameWithoutExtension();
+                if (in.name.trim().isEmpty()) in.name = f.getFileNameWithoutExtension();
+                in.file = f;
+                in.index = i;
+                in.formatFamily = src.formatFamily;
+                in.formatVersion = src.formatVersion;
+                in.size = f.getSize();
+                in.created = in.modified = now;
+                in.description = src.description;
+                in.isDrum = src.isDrum || f.getFileName().containsIgnoreCase ("drum") || f.getFileName().containsIgnoreCase ("kit");
+                in.product = src.product;
+                in.artists = src.artists;
+                in.bank = src.bank;
+                in.program = src.program;
+                classify (in, (int) infos.size());
+                switch (opt.layout)
+                {
+                    case BulkImportOptions::Layout::byCategory:   in.directory = join (base, categoryName (in.category)); break;
+                    case BulkImportOptions::Layout::singleFolder: in.directory = base; break;
+                    case BulkImportOptions::Layout::keepFolders:
+                    {
+                        in.directory = join (base, item.root.getFileName().isNotEmpty() ? item.root.getFileName() : juce::String ("Imported"));
+                        const auto rel = f.getParentDirectory().getRelativePathFrom (item.root).replaceCharacter ('\\', '/');
+                        if (rel.isNotEmpty() && rel != "." && ! rel.startsWith ("..")) in.directory = normalise (in.directory + "/" + rel);
+                        break;
+                    }
+                }
+                fresh.push_back (std::move (in));
+            }
+
+            Lock l (mutex);
+            for (auto& in : fresh)
+            {
+                const auto key = opt.skipExisting ? instrumentKey (in.file, in.index) : in.directory + "\n" + instrumentKey (in.file, in.index);
+                if (! existing.insert (key).second) { ++skipped; continue; }
+                ensureDirectoryLocked (in.directory);
+                in.name = uniqueIn (names, in.directory, in.name, context);
+                names.insert (in.directory + "\n" + in.name);
+                in.id = nextId++;
+                ++counts[(size_t) in.category];
+                instruments[in.id] = std::move (in);
+                ++added;
+            }
+        }
+        ++scanned;
+        if (info)
+        {
+            Lock l (mutex);
+            info->filesScanned = scanned;
+            info->status = items.empty() ? 100 : juce::jmin (99, (int) (100.0 * scanned / (double) items.size()));
+            info->added = added; info->failed = failed; info->skipped = skipped;
+            info->categories = counts;
+        }
+    }
+
+    if (info)
+    {
+        Lock l (mutex);
+        info->added = added; info->failed = failed; info->skipped = skipped; info->categories = counts;
+        info->filesScanned = scanned;
+        info->cancelled = cancelled;
+        info->collecting = false;
+        info->status = 100;
+        info->scanning = {};
+        info->finished = true;
+    }
+    return added;
+}
+
+struct InstrumentLibrary::BulkJob final : public juce::ThreadPoolJob
+{
+    BulkJob (InstrumentLibrary& o, int id, juce::Array<juce::File> s, BulkImportOptions opt)
+        : ThreadPoolJob ("Library bulk import"), owner (o), jobId (id), sources (std::move (s)), options (std::move (opt)) {}
+    JobStatus runJob() override
+    {
+        ScanJobInfo* info = nullptr;
+        { Lock l (owner.mutex); info = &owner.jobs[jobId]; }
+        owner.bulkImportRun (sources, options, info, [this, info]
+        {
+            if (shouldExit()) return true;
+            Lock l (owner.mutex);
+            return info->cancelRequested;
+        });
+        owner.save();
+        owner.changed();
+        return jobHasFinished;
+    }
+    InstrumentLibrary& owner;
+    int jobId;
+    juce::Array<juce::File> sources;
+    BulkImportOptions options;
+};
+
+int InstrumentLibrary::bulkImport (const juce::Array<juce::File>& sources, const BulkImportOptions& options, bool async, ScanJobInfo* infoOut)
+{
+    if (! async)
+    {
+        ScanJobInfo info;
+        const int n = bulkImportRun (sources, options, &info, {});
+        if (infoOut != nullptr) *infoOut = info;
+        changed();
+        return n;
+    }
+    int id;
+    {
+        Lock l (mutex);
+        id = nextJobId++;
+        jobs[id].id = id;
+        jobs[id].bulk = true;
+        jobs[id].collecting = true;
+        bulkJobId = id;
+    }
+    scanPool.addJob (new BulkJob (*this, id, sources, options), true);
+    return id;
+}
+
+bool InstrumentLibrary::cancelJob (int jobId)
+{
+    Lock l (mutex);
+    auto it = jobs.find (jobId);
+    if (it == jobs.end() || it->second.finished) return false;
+    it->second.cancelRequested = true;
+    return true;
+}
+
+int InstrumentLibrary::lastBulkJob() const { Lock l (mutex); return bulkJobId; }
+
 ScanJobInfo InstrumentLibrary::jobInfo (int jobId) const
 {
     Lock l (mutex);
@@ -465,6 +799,7 @@ std::vector<LibraryInstrument> InstrumentLibrary::find (const juce::String& dirI
         if (q.sizeMax >= 0 && in.size > q.sizeMax) continue;
         if (q.isDrum >= 0 && in.isDrum != (q.isDrum == 1)) continue;
         if (! q.formatFamilies.isEmpty() && ! q.formatFamilies.contains (in.formatFamily, true)) continue;
+        if (q.category >= 0 && (int) in.category != q.category) continue;
         out.push_back (in);
     }
     std::sort (out.begin(), out.end(), [] (auto& a, auto& b) { return a.name.compareNatural (b.name) < 0; });
@@ -525,6 +860,11 @@ bool InstrumentLibrary::save() const
             o->setProperty ("created", in.created.toISO8601 (true)); o->setProperty ("modified", in.modified.toISO8601 (true));
             o->setProperty ("description", in.description); o->setProperty ("drum", in.isDrum);
             o->setProperty ("product", in.product); o->setProperty ("artists", in.artists); o->setProperty ("keywords", in.keywords);
+            if (in.bank >= 0) o->setProperty ("bank", in.bank);
+            if (in.program >= 0) o->setProperty ("program", in.program);
+            o->setProperty ("category", categoryName (in.category));
+            o->setProperty ("categoryManual", in.categoryManual);
+            o->setProperty ("categoryWhy", in.categoryReason);
             instArr.add (juce::var (o));
         }
         root->setProperty ("version", 1);
@@ -543,6 +883,7 @@ bool InstrumentLibrary::load()
     if (! v.isObject()) return false;
     Lock l (mutex);
     dirs.clear(); instruments.clear();
+    std::vector<int> unclassified;
     auto now = juce::Time::getCurrentTime();
     dirs["/"] = { "/", {}, now, now };
     if (auto* arr = v["directories"].getArray())
@@ -563,9 +904,28 @@ bool InstrumentLibrary::load()
             in.created = juce::Time::fromISO8601 (o["created"].toString()); in.modified = juce::Time::fromISO8601 (o["modified"].toString());
             in.description = o["description"].toString(); in.isDrum = o["drum"];
             in.product = o["product"].toString(); in.artists = o["artists"].toString(); in.keywords = o["keywords"].toString();
+            in.bank = o.getProperty ("bank", -1);
+            in.program = o.getProperty ("program", -1);
+            if (in.bank < 0 && in.formatFamily.equalsIgnoreCase ("SF2")) parseBankProgram (in.description, in.bank, in.program);
+            bool known = false;
+            in.category = categoryFromName (o["category"].toString(), &known);
+            in.categoryManual = known && (bool) o["categoryManual"];
+            in.categoryReason = o["categoryWhy"].toString();
+            if (! known) unclassified.push_back (in.id);
             instruments[in.id] = in;
             ensureDirectoryLocked (in.directory);
         }
+    // Libraries saved before categories existed: categorise once on load.
+    if (! unclassified.empty())
+    {
+        const auto presets = presetsPerFileLocked();
+        for (int id : unclassified)
+        {
+            auto& in = instruments[id];
+            const auto it = presets.find (in.file.getFullPathName());
+            classify (in, it != presets.end() ? it->second : 1);
+        }
+    }
     nextId = juce::jmax ((int) v["nextId"], 1);
     for (auto& [id, in] : instruments) nextId = juce::jmax (nextId, id + 1);
     return true;

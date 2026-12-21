@@ -182,6 +182,8 @@ InstrumentInfo infoFor (const Sf2File& sf, const PresetHeader& p)
     info.artists = sf.engineers;
     info.description = juce::String::formatted ("Bank %d, program %d", p.bank, p.preset);
     info.isDrum = p.bank == 128;
+    info.bank = p.bank;
+    info.program = p.preset;
     return info;
 }
 

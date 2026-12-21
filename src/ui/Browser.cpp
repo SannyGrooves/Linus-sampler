@@ -18,6 +18,9 @@ public:
         search.addListener (this);
         search.setTooltip ("Words separated by spaces match any word, '+' requires all words, or use a regular expression (F-21)");
         addAndMakeVisible (search);
+        categoryBox.setTooltip ("Show the instruments of one category. Library > Library browser shows every category side by side.");
+        categoryBox.onChange = [this] { rebuild(); };
+        addAndMakeVisible (categoryBox);
 
         tree.setRootItemVisible (false);
         tree.setDefaultOpenness (false);
@@ -42,6 +45,8 @@ public:
         auto r = getLocalBounds().reduced (10, 8);
         search.setBounds (r.removeFromTop (30));
         r.removeFromTop (6);
+        categoryBox.setBounds (r.removeFromTop (26));
+        r.removeFromTop (6);
         auto buttons = r.removeFromBottom (28);
         moreButton.setBounds (buttons.removeFromRight (32));
         buttons.removeFromRight (6);
@@ -62,23 +67,48 @@ public:
 
     void setStatusText (const juce::String& t) { statusText = t; repaint (statusArea); }
 
+    /** "All categories (n)" and each category with its count; ids are category + 2. */
+    void refreshCategories()
+    {
+        const int sel = categoryBox.getSelectedId();
+        const auto counts = ctx.services().library().categoryCounts();
+        int total = 0;
+        for (auto n : counts) total += n;
+        categoryBox.clear (juce::dontSendNotification);
+        categoryBox.addItem ("All categories  (" + juce::String (total) + ")", 1);
+        categoryBox.addSeparator();
+        for (int i = 0; i < kNumCategories; ++i)
+            categoryBox.addItem (categoryName (categoryAt (i)) + "  (" + juce::String (counts[(size_t) i]) + ")", i + 2);
+        categoryBox.setSelectedId (sel > 0 ? sel : 1, juce::dontSendNotification);
+    }
+
     void rebuild()
     {
+        refreshCategories();
+        const int cat = categoryBox.getSelectedId() - 2;
+        const bool filtered = search.getText().trim().isNotEmpty() || cat >= 0;
         auto openness = tree.getOpennessState (true);
         tree.setRootItem (nullptr);
-        if (search.getText().trim().isNotEmpty())
+        if (filtered)
         {
             LibraryQuery q;
             q.name = search.getText().trim();
+            q.category = cat;
             root = std::make_unique<ResultsItem> (*this, ctx.services().library().find ("/", q));
         }
         else root = std::make_unique<DirItem> (*this, "/");
         tree.setRootItem (root.get());
         root->setOpen (true);
-        if (openness != nullptr && search.getText().isEmpty()) tree.restoreOpennessState (*openness, true);
+        if (openness != nullptr && ! filtered) tree.restoreOpennessState (*openness, true);
         const int n = ctx.services().library().instrumentCount();
-        setStatusText (n == 0 ? "Library is empty. Add instruments to get started."
-                              : juce::String (n) + (n == 1 ? " instrument" : " instruments") + " in library");
+        if (cat >= 0)
+        {
+            const int shown = root->getNumSubItems();
+            setStatusText (juce::String (shown) + (shown == 1 ? " instrument" : " instruments") + " in " + categoryName (categoryAt (cat)));
+        }
+        else
+            setStatusText (n == 0 ? "Library is empty. Add instruments to get started."
+                                  : juce::String (n) + (n == 1 ? " instrument" : " instruments") + " in library");
     }
 
     juce::String selectedDirectory()
@@ -335,6 +365,9 @@ public:
     void showMoreMenu()
     {
         juce::PopupMenu m;
+        m.addItem ("Library browser...", [this] { ctx.showLibraryBrowser (0); });
+        m.addItem ("Bulk import with automatic categories...", [this] { ctx.showLibraryBrowser (1); });
+        m.addSeparator();
         m.addItem ("Find lost files", [this]
         {
             const auto lost = ctx.services().library().findLostFiles();
@@ -375,6 +408,7 @@ public:
     Browser& browser;
     UiContext& ctx;
     juce::TextEditor search;
+    juce::ComboBox categoryBox;
     juce::TreeView tree;
     std::unique_ptr<juce::TreeViewItem> root;
     juce::TextButton addButton { "+ Add instruments" }, newFolder { "New folder" }, moreButton { "..." };

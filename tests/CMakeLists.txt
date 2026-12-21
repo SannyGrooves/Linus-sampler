@@ -12,6 +12,7 @@ add_executable(LinusTests
     unit/FormatTests.cpp
     unit/ControlTests.cpp
     unit/LibraryTests.cpp
+    unit/CategoryTests.cpp
     unit/GoldenTests.cpp
     unit/FxTests.cpp
     unit/UiTests.cpp

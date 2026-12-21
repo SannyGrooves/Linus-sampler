@@ -173,6 +173,7 @@ void LinusSamplerEditor::showOverlay (std::unique_ptr<Overlay> o)
 void LinusSamplerEditor::showLoadDialog (int ch) { showOverlay (std::make_unique<LoadDialog> (*this, ch)); }
 void LinusSamplerEditor::showEffects (int ch) { showOverlay (std::make_unique<EffectsDialog> (*this, ch)); }
 void LinusSamplerEditor::showMasterEq() { showOverlay (std::make_unique<MasterEqDialog> (*this)); }
+void LinusSamplerEditor::showLibraryBrowser (int page) { showOverlay (std::make_unique<LibraryBrowserDialog> (*this, page)); }
 void LinusSamplerEditor::showSettings() { showOverlay (std::make_unique<SettingsDialog> (*this)); }
 
 void LinusSamplerEditor::showOverlayForTesting (int which)
@@ -181,6 +182,8 @@ void LinusSamplerEditor::showOverlayForTesting (int which)
     else if (which == 1) showEffects (selected);
     else if (which == 2) showSettings();
     else if (which == 3) showMasterEq();
+    else if (which == 5) showLibraryBrowser (LibraryBrowserDialog::browsePage);
+    else if (which == 6) showLibraryBrowser (LibraryBrowserDialog::importPage);
     else overlay.reset();
 }
 
@@ -368,6 +371,8 @@ juce::PopupMenu LinusSamplerEditor::getMenuForIndex (int index, const juce::Stri
             m.addItem ("Remove selected channel", hasCh, false, [this] { sampler().removeChannel (selected); });
             break;
         case 3:
+            m.addItem (withShortcut (juce::PopupMenu::Item ("Library browser...").setAction ([this] { showLibraryBrowser (LibraryBrowserDialog::browsePage); }), "Ctrl+B"));
+            m.addItem ("Bulk import with automatic categories...", [this] { showLibraryBrowser (LibraryBrowserDialog::importPage); });
             m.addItem ("Add instruments to library...", [this] { setBrowserVisible (true); browser->showTab (0); browser->addInstrumentsFromDisk(); });
             m.addSeparator();
             m.addItem ("Show library", [this] { setBrowserVisible (true); browser->showTab (0); });
@@ -427,6 +432,7 @@ bool LinusSamplerEditor::keyPressed (const juce::KeyPress& k)
     if (cmd && k.getKeyCode() == 'S') { saveSession (k.getModifiers().isShiftDown()); return true; }
     if (cmd && k.getKeyCode() == 'F') { setBrowserVisible (true); browser->focusSearch(); return true; }
     if (cmd && k.getKeyCode() == 'L') { showLoadDialog (selected); return true; }
+    if (cmd && k.getKeyCode() == 'B') { showLibraryBrowser (LibraryBrowserDialog::browsePage); return true; }
     if (cmd && k.getKeyCode() == ',') { showSettings(); return true; }
     return false;
 }

@@ -63,6 +63,7 @@ struct InstrumentInfo
     juce::String artists;
     juce::String description;
     bool isDrum = false;
+    int bank = -1, program = -1;     // SoundFont preset bank and program, -1 for other formats
     std::bitset<128> keyBindings;
     std::bitset<128> keyswitchBindings;
 };
