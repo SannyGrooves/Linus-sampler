@@ -5,6 +5,7 @@
 #include "ui/Dialogs.h"
 #include "ui/HeaderBar.h"
 #include "ui/Keyboard.h"
+#include "ui/LibraryBrowser.h"
 #include "ui/MasterEqPanel.h"
 #include "ui/Theme.h"
 #include "ui/UiContext.h"
@@ -42,10 +43,12 @@ public:
     void showLoadDialog (int ch) override;
     void showEffects (int ch) override;
     void showMasterEq() override;
+    void showLibraryBrowser (int page) override;
     void showSettings() override;
     void setStatus (const juce::String& text) override;
 
-    /** Used by tests and screenshots. */
+    /** Used by tests and screenshots: 0 load, 1 effects, 2 settings, 3 master EQ, 5 library browser,
+        6 bulk import, anything else closes the dialog. */
     void showOverlayForTesting (int which);
 
 private:

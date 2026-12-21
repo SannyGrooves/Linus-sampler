@@ -1,8 +1,11 @@
 #pragma once
 
+#include "library/Categories.h"
+
 #include <juce_events/juce_events.h>
 #include <juce_core/juce_core.h>
 
+#include <functional>
 #include <map>
 #include <mutex>
 #include <vector>
@@ -10,7 +13,7 @@
 namespace linus
 {
 
-/** One instrument in the library (fields mirror LSCP GET DB_INSTRUMENT INFO, F-21). */
+/** One instrument in the library (fields mirror LSCP GET DB_INSTRUMENT INFO, F-21, plus a category). */
 struct LibraryInstrument
 {
     int id = -1;
@@ -24,6 +27,10 @@ struct LibraryInstrument
     juce::String description;
     bool isDrum = false;
     juce::String product, artists, keywords;   // keywords separated by "; "
+    int bank = -1, program = -1;                // SoundFont preset, -1 for other formats
+    Category category = Category::other;
+    bool categoryManual = false;                // set by hand: automatic categorising leaves it alone
+    juce::String categoryReason;                // why this category was chosen
 };
 
 struct LibraryDirectory
@@ -42,6 +49,7 @@ struct LibraryQuery
     int isDrum = -1;                  // -1 any, 0 no, 1 yes
     juce::StringArray formatFamilies; // e.g. { "SFZ", "SF2" }
     bool recursive = true;
+    int category = -1;                // -1 any, else a Category
 };
 
 enum class ScanMode { recursive, nonRecursive, flat };
@@ -54,6 +62,27 @@ struct ScanJobInfo
     int status = 0;                   // 0..100
     bool finished = false;
     int added = 0, failed = 0;
+    // Bulk imports
+    bool bulk = false, collecting = false;   // collecting: still looking for files
+    int skipped = 0;                  // instruments already in the library
+    bool cancelRequested = false, cancelled = false;
+    CategoryCounts categories {};     // instruments added per category
+};
+
+/** Bulk import: many folders and files at once, each instrument sorted into a category. */
+struct BulkImportOptions
+{
+    enum class Layout
+    {
+        byCategory,      // <baseDir>/<category>/
+        keepFolders,     // <baseDir>/<source folder>/<sub folders>/
+        singleFolder     // <baseDir>/
+    };
+    juce::String baseDir = "/";
+    Layout layout = Layout::byCategory;
+    bool recursive = true;            // look in sub folders of the folders given
+    bool skipExisting = true;         // skip instruments that are anywhere in the library already
+    bool sfz = true, sf2 = true;      // formats to import
 };
 
 /** Instrument library ("instruments database", F-21): a virtual folder tree of instruments that doesn't move
@@ -86,9 +115,27 @@ public:
     bool setInstrumentDrum (int id, bool isDrum);
     bool setInstrumentKeywords (int id, const juce::String& keywords);
 
+    // Categories
+    /** Sets the category by hand; automatic categorising won't change it again. */
+    bool setInstrumentCategory (int id, Category category);
+    /** Goes back to the automatic category. */
+    bool resetInstrumentCategory (int id);
+    /** Runs the automatic categorising again on every instrument (hand-set ones too if includeManual). Returns how many changed. */
+    int reclassifyAll (bool includeManual = false);
+    /** Instruments per category inside `dir` (recursive). */
+    CategoryCounts categoryCounts (const juce::String& dir = "/") const;
+
     /** Adds instruments from a file or a folder. Returns a job id (async) or the number added (sync). (F-21) */
     int addInstruments (const juce::String& dbDir, const juce::File& source, ScanMode mode, bool fileAsDir,
                         int instrumentIndex = -1, bool async = true);
+    /** Adds every .sfz/.sf2 found in `sources` (folders and files) and sorts each instrument into a category.
+        Returns a job id (async), or the number added (sync; `infoOut` receives the summary if given). */
+    int bulkImport (const juce::Array<juce::File>& sources, const BulkImportOptions& options, bool async = true,
+                    ScanJobInfo* infoOut = nullptr);
+    /** Asks a running job to stop after the current file. What was added so far stays. */
+    bool cancelJob (int jobId);
+    /** The most recent bulk import job (running or finished), or -1. */
+    int lastBulkJob() const;
     ScanJobInfo jobInfo (int jobId) const;
     bool waitForJob (int jobId, int timeoutMs);
 
@@ -107,9 +154,15 @@ public:
 
 private:
     struct ScanJob;
+    struct BulkJob;
     int addInstrumentsLocked (const juce::String& dbDir, const juce::File& source, ScanMode mode, bool fileAsDir, int index, ScanJobInfo* info);
+    int bulkImportRun (const juce::Array<juce::File>& sources, const BulkImportOptions& options, ScanJobInfo* info,
+                       std::function<bool()> shouldStop);
     void ensureDirectoryLocked (const juce::String& path);
     juce::String uniqueNameLocked (const juce::String& dir, const juce::String& name) const;
+    /** Sets the automatic category of `in` (unless it was set by hand). Touches only `in`. */
+    static void classify (LibraryInstrument& in, int presetsInFile);
+    std::map<juce::String, int> presetsPerFileLocked() const;
     void changed();
 
     juce::File storage;
@@ -121,6 +174,7 @@ private:
     juce::ThreadPool scanPool { 1 };
     std::map<int, ScanJobInfo> jobs;
     int nextJobId = 1;
+    int bulkJobId = -1;
 };
 
 /** Favourites ("orchestras", F-22): named lists of often-used instruments, independent of the library. */
